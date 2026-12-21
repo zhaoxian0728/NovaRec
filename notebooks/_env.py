@@ -25,6 +25,8 @@ def setup(repo_url: str = REPO_URL):
     os.chdir(repo)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", "."], check=True)
+    sys.path.insert(0, str(repo / "src"))
+    importlib.invalidate_caches()
     for name in ("data", "artifacts"):
         target = persist / name
         target.mkdir(parents=True, exist_ok=True)
