@@ -21,10 +21,10 @@ data:
   n_buckets: 32               # ETL: users hashed into this many independent buckets (RAM)
   chunk_rows: 1000000         # ETL: rows held in RAM before writing bucket files
 split:
-  test_frac_time: 0.10        # last 10% of time -> test
+  test_frac_time: 0.15        # last 15% of time -> test
   val_frac_time: 0.10         # 10% before -> validation
   ranker_frac_time: 0.10      # last 10% of train time -> T0..T1 ranker label window
-  longtail_max_train_interactions: 5   # 1..5 = long-tail, >5 = warm, 0 = cold
+  longtail_max_train_interactions: 5   # positives before cutoff: 1..5 = long-tail, >5 = warm (cold = global first_ts >= cutoff)
 features:
   svd_dim: 128
   tfidf_max_features: 50000

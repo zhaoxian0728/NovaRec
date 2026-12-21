@@ -15,6 +15,6 @@ Context: this is the NovaRec repo (see CLAUDE.md and the docs it points to). Fol
 Implement:
 - `bootstrap.bootstrap_ci` and `paired_bootstrap_diff` (resample USERS, 1000x, 95% CI, same resampled users for both models, seeded).
 - `diversity`: intra-list diversity (1 - mean pairwise cosine), distinct leaf categories, cold share in top-10, catalog coverage.
-- `evaluate.evaluate(recs, targets, slice_of_item, cfg)`: for slices all/cold/longtail/warm, restrict each user's relevant set to targets in that slice (skip users with none), compute Recall@100, Recall@10, NDCG@10 per user, return a tidy DataFrame with mean and CI, AND keep the per-user vectors so I can run paired comparisons later. Ranking is always over the full catalog.
+- `evaluate.evaluate(recs, targets, slice_of_item, cfg)`: for slices all/cold/longtail/warm (plus no_positive_history if present in slice_of_item), restrict each user's relevant set to targets in that slice (skip users with none), compute Recall@100, Recall@10, NDCG@10 per user, return a tidy DataFrame with mean and CI, AND keep the per-user vectors so I can run paired comparisons later. Ranking is always over the full catalog. Also return the number of users per slice; flag the cold slice as unstable when under about 1,000 users.
 - A helper `compare(eval_a, eval_b)` that returns the paired difference + CI per slice and metric.
 Tests: toy example where the right answer is known by hand; paired CI > 0 for a clearly better model; users without slice targets are skipped.

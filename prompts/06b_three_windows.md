@@ -15,6 +15,6 @@ Context: this is the NovaRec repo (see CLAUDE.md and the docs it points to). Fol
 Write `scripts/train_windows.py` that, with the SAME settings from configs/final.yaml, trains the Two-Tower on t<T0, t<T1 and t<T2 (fewer epochs allowed for the T0 copy if time is tight; document it). For each trained copy, export top-100 UNSEEN candidates per user for the window that needs them:
 - model(t<T0) -> candidates for users, as of T0, labelled with positives in [T0,T1)  (ranker training for validation)
 - model(t<T1) -> candidates as of T1, labelled in [T1,T2)  (ranker training for test)
-- model(t<T0) and model(t<T1) also provide the candidates needed for scoring: val users scored with model(t<T1) as of T1; test users with model(t<T2) as of T2.
+- Scoring: validation users are scored with model(t<T1) as of T1; test users with model(t<T2) (refit on train+val) as of T2.
 Save candidates_*.parquet: user_id, item_id, rank, tt_score, plus the content-kNN cosine and MF score if cheap (MF score NaN for cold). Print **candidate Recall@100 per window** and the number of users with >=1 positive in their 100. If that is low, tell me and suggest widening the window or taking top-200.
 Checkpoint and resume; write everything to artifacts/ on Drive.

@@ -7,8 +7,8 @@
 | **Positive** | Interaction with rating ≥ 4. We treat it as "user liked it". |
 | **Unobserved pair** | User never reviewed item. It is *unknown*, **not** "disliked". |
 | **Cold-start** | A new product (or user) with no history. |
-| **Cold item** | Item whose first interaction is after the training cutoff (0 train positives). |
-| **Long-tail item** | 1–5 train interactions. **Warm**: more than 5. |
+| **Cold item** | Item whose GLOBAL first review time (`first_ts`, over all years and users) is at or after the cutoff C: nobody had reviewed it yet when history was frozen. Never inferred from the windowed or subsampled interactions. |
+| **Long-tail item** | 1–5 POSITIVE interactions before the cutoff. **Warm**: more than 5. **No-positive-history**: first reviewed before the cutoff (`first_ts` < C) but 0 positives before it; a separate bucket. |
 | **Collaborative filtering (CF)** | Recommend using patterns of who liked what, ignoring item content. |
 | **Content-based** | Recommend using item descriptions/categories. |
 | **Hybrid** | Combines CF-style ID signals and content. |
@@ -36,7 +36,7 @@
 | **NDCG@K** | Like recall but rewards hits near the top (discount 1/log2(rank+1)). |
 | **Intra-list diversity** | 1 − mean pairwise cosine in the top-10. |
 | **Coverage** | Distinct items shown across all users. |
-| **Slice** | Metrics computed only for warm / long-tail / cold target items. |
+| **Slice** | Metrics computed only for cold / long-tail / warm (and no-positive-history) target items. |
 | **Bootstrap CI** | Resample users 1,000× to get a 95% confidence interval. **Paired** = same users for both models, CI of the difference. |
 | **Data leakage** | Using information from the future (or the answers) when training/evaluating. Makes results fake. |
 | **As-of time** | Rule: features only use events strictly before this time. |

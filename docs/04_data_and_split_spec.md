@@ -17,7 +17,7 @@ Review fields: `rating, title, text, asin, parent_asin, user_id, timestamp, veri
 | Acquire | Stream line-by-line (never load 9 GB). Keep needed columns only. Write Parquet. Keep recent window (last `data.window_years` years, measured back from the latest timestamp in the data). |
 | Clean | item_id = `parent_asin`. Drop rows with missing ids/timestamps. Keep a user's **first** event per item (earliest timestamp). |
 | Label | positive = rating ≥ 4 (prefer `verified_purchase` via `data.prefer_verified`; report how many rows that drops). Rows with label 0 stay in the file. Unobserved ≠ negative. |
-| Filter | Users with ≥ 3 positives (counted over the whole window). **Never filter items by future counts.** If still large, subsample **users** (not events) to `data.max_interactions` (~200k–500k) with a fixed seed. |
+| Filter | Users with ≥ 3 positives (counted over the whole window). **Never filter items by future counts.** If still large, subsample **users** (not events) to `data.max_interactions` with a fixed seed. The full run uses `max_interactions: 2000000`, so no users are subsampled (counts cover every user with ≥ 3 positives). |
 | Metadata | Keep only item_id, title, features, description, categories, main_category. Items with no metadata keep their interactions and get `has_meta = False`. |
 | Features | Category path + TF-IDF(title+features+description) → 128-d Truncated SVD, **fit on train-period items only**. Exclude `average_rating`, `rating_number`, price, images, review text. |
 
@@ -28,12 +28,13 @@ Review fields: `rating, title, text, asin, parent_asin, user_id, timestamp, veri
         ... ranker labels [T0,T1) ... │
  T0                                   T1            T2
 ```
-- Cutoffs use the **calendar time span** of the kept window (not event counts): test = last ~10% of the span; validation = the 10% before; **T0** = last ~10% of the *train* span.
+- Cutoffs use the **calendar time span** of the kept window (not event counts): test = last `split.test_frac_time` (0.15) of the span; validation = the `val_frac_time` (0.10) before it; **T0** = last `ranker_frac_time` (0.10) of the *train* span (T1 − window start). Fractions come from `configs/default.yaml`; never hard-code dates.
 - Tune on train→val; refit on train+val; report **test once**.
-- A user's input history uses only events before the relevant cutoff. Evaluated users need ≥ 1 training event (user cold-start out of scope).
-- **Cold** (temporal) = the item's GLOBAL first review time `first_ts` (earliest review over all years and all users, computed before the window filter and before user subsampling) is at or after the training cutoff. **Long-tail** = 1–5 and **warm** = >5 POSITIVE training interactions (rating ≥ 4, verified if `prefer_verified`). Never define cold from the windowed or subsampled data: that would make old items, or items thinned by user subsampling, look new.
+- A user's input history uses only events before the relevant cutoff. Evaluated users need ≥ 1 POSITIVE before the relevant cutoff (user cold-start out of scope), and only targets whose item has `has_meta = True` count.
+- **Cold** (temporal) = the item's GLOBAL first review time `first_ts` (earliest review over all years and all users, computed before the window filter and before user subsampling) is at or after the training cutoff. **Long-tail** = 1–5 and **warm** = >5 POSITIVE interactions before the cutoff (rating ≥ 4, verified if `prefer_verified`). An item with `first_ts` < C but 0 positives before C is a separate **no-positive-history** bucket. Never define cold from the windowed or subsampled data: that would make old items, or items thinned by user subsampling, look new.
 - Eligible catalog at test time = every item with metadata (`has_meta`) appearing in data up to end of test. Cold items compete with warm ones in the same ranking.
-- **Day-1 check:** count test users with ≥1 cold target. Too few → widen test window.
+- **Which cutoff trains which run:** validation trains on t < T1; the final test refits on train+val, so its cutoff is T2. T0 and T1 are the ranker label windows.
+- **Day-1 check:** count test users with ≥1 cold target. Under about 1,000 → numbers are unstable; widen the test window (`test_frac_time`).
 
 ## Ranker windows (one window back)
 | Used for | Retriever trained on | Ranker candidates → labels | Scored on |
@@ -55,6 +56,6 @@ Raw & processed data stay out of git (see `.gitignore`); keep them on Drive/Kagg
 - [ ] % rows dropped by verified_purchase filter
 - [ ] items with no metadata (count)
 - [ ] items whose global first_ts is earlier than their first in-window interaction (would have been wrongly called cold)
-- [ ] items per slice (cold/long-tail/warm) per window
+- [ ] items per slice (cold/long-tail/warm/no-positive-history) per window
 - [ ] test users with ≥1 cold target (number!)
 - [ ] item filters never use future counts; the min-3-positives user filter is counted over the whole window (accepted user-level shortcut)

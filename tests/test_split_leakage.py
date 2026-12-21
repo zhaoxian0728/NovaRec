@@ -1,4 +1,8 @@
-"""Day 2: the split must never let the future leak into the past."""
+"""Day 2: the split must never let the future leak into the past.
+
+TODO Day 2: add slice tests per the spec: cold = global items.first_ts >= cutoff (NOT "0 interactions
+in train"); long-tail/warm count POSITIVES before the cutoff; first_ts < cutoff with 0 positives =
+"no_positive_history"; users need >= 1 prior positive; only has_meta items are targets."""
 from novarec.data.split import compute_cutoffs
 
 

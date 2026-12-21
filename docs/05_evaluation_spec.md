@@ -9,7 +9,7 @@ Every model reads the **same split** and is scored by the **same function** (`no
 - Retrieval models: **Recall@100** (main), NDCG@10. Post-ranking stages: **NDCG@10, Recall@10**.
 
 ## Slices
-Same metrics with `G_u` restricted to **cold / long-tail / warm** targets. Users with no target in a slice are skipped for that slice.
+Same metrics with `G_u` restricted to **cold / long-tail / warm** targets (definitions in CLAUDE.md: cold = global `first_ts` ≥ cutoff; long-tail = 1–5 and warm = >5 positives before it; items with 0 positives but `first_ts` < cutoff form a separate no-positive-history bucket). Users with no target in a slice are skipped for that slice. Only targets with `has_meta = True` count, and a user needs ≥ 1 positive before the cutoff. Always report the number of users with a cold target; under about 1,000, flag cold numbers as unstable.
 
 ## Confidence intervals
 - Resample **users** 1,000×; 95% CI.
