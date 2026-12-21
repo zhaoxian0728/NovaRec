@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+
 import numpy as np
 
 
 class Retriever(ABC):
     @abstractmethod
-    def fit(self, train, items, **kw) -> "Retriever": ...
+    def fit(self, train, items, **kw) -> Retriever: ...
 
     @abstractmethod
     def recommend(self, user_ids, k: int, seen: dict) -> np.ndarray:
