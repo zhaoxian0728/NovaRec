@@ -69,3 +69,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - `recommend` returns [n_users, k] item indices from item_index.json; short lists are padded with -1, so Day 3 evaluation must ignore -1.
 - Added `ranker_A` / `ranker_B` options to `split.eligible_catalog` (T0 needs a catalog ending at T1); existing definitions unchanged.
 - Per-slice numbers wait for Day 3 (evaluate is still a stub). Expect cold recall about 0.
+
+## Day 3b: metrics (toy data, local CPU)
+- Implemented `recall_at_k`, `ndcg_at_k` (per user) and `recall_at_k_batch`, `ndcg_at_k_batch` (all users at once, float64 per-user scores) plus `mean_ignoring_nan` (returns mean and number of users counted).
+- Rules: user with no relevant items -> NaN (skipped, never 0); -1 padding is never a hit; a repeated item counts once; recall divides by the full |G_u|; IDCG uses min(|G_u|, k) ideal hits; k <= 0 raises ValueError.
+- Choice: padding/repeated slots keep their rank position (ranks are not shifted up). Scalar and batch versions agree exactly on random data.
+- Batch keys (row * n_items + item) are int64: with 60,000 users x 300,000 items they reach ~1.8e10, over the int32 limit. A test covers this size.
