@@ -75,3 +75,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Rules: user with no relevant items -> NaN (skipped, never 0); -1 padding is never a hit; a repeated item counts once; recall divides by the full |G_u|; IDCG uses min(|G_u|, k) ideal hits; k <= 0 raises ValueError.
 - Choice: padding/repeated slots keep their rank position (ranks are not shifted up). Scalar and batch versions agree exactly on random data.
 - Batch keys (row * n_items + item) are int64: with 60,000 users x 300,000 items they reach ~1.8e10, over the int32 limit. A test covers this size.
+
+## Day 3c: evaluation harness (toy data, local CPU)
+- Implemented `bootstrap_ci` / `paired_bootstrap_diff` (users resampled, index matrix in chunks of 100 resamples, seeded; NaN users skipped, paired version skips users NaN in either model), `evaluate.evaluate` + `compare`, and `diversity` (top-10 diversity, distinct leaf categories, cold share, coverage). Metrics come only from `metrics.py`; slice labels only from `split.item_slices`.
+- `evaluate` reports Recall@100, Recall@10, NDCG@10 for all/cold/longtail/warm (+ no_positive_history if present); users with no target in a slice are NaN and skipped. Fewer than 100 columns raises; -1 padding passes through. Cold slice under 1,000 users is printed as UNSTABLE and flagged in an `unstable` column.
+- Choices: leaf category id 0 (unknown) is not counted as a category; cold share is computed per user over valid top-10 slots (no valid slots = NaN, skipped), then averaged with nanmean; `compare` also refuses results whose NaN patterns differ.
+- Sanity guard passed on toy data: Popularity cold Recall@100 = 0. No real-data numbers yet (full data is on Drive).
