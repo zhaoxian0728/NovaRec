@@ -148,11 +148,14 @@ def eligible_catalog(items: pd.DataFrame, cutoffs: dict, which: str) -> pd.Index
     """Item ids that may be recommended: has_meta and GLOBAL first_ts before the end.
 
     validation: first_ts < T2.  test: first_ts <= end of the data.
+    ranker_A (window [T0,T1)): first_ts < T1.  ranker_B (window [T1,T2)): first_ts < T2.
     """
-    if which == "validation":
+    if which in ("validation", "ranker_B"):
         ok = items["first_ts"] < cutoffs["T2"]
+    elif which == "ranker_A":
+        ok = items["first_ts"] < cutoffs["T1"]
     elif which == "test":
         ok = items["first_ts"] <= cutoffs["window_end"]
     else:
-        raise ValueError("which must be 'validation' or 'test'")
+        raise ValueError("which must be 'validation', 'test', 'ranker_A' or 'ranker_B'")
     return pd.Index(items.loc[ok & items["has_meta"].astype(bool), "item_id"])

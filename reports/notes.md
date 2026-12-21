@@ -64,3 +64,8 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Cold items: 28,293 (T0), 16,613 (T1), 3,849 (T2). 100% have a non-zero vector. Only 2 items have empty text.
 - Spot check: nearest neighbours of cold items look sensible (hand warmers, swim caps, fishing rod holders, Okuma rods). A few weak matches, e.g. a FOCO shoe near a shirt.
 - Surprise: the run takes about 30 minutes on Colab CPU. Outputs are in artifacts/features/{T0,T1,T2}/ plus a shared item_index.json (on Drive).
+## Day 3a: Popularity baseline (code + toy tests; no real numbers yet)
+- Implemented `novarec.models.popularity.Popularity`: score = positives before C, one sorted ranking per cutoff (T0/T1/T2 from cutoffs.json), seen items removed per user in chunks (no users x catalog matrix). Ties (all 0-positive and cold items) broken by a seeded permutation.
+- `recommend` returns [n_users, k] item indices from item_index.json; short lists are padded with -1, so Day 3 evaluation must ignore -1.
+- Added `ranker_A` / `ranker_B` options to `split.eligible_catalog` (T0 needs a catalog ending at T1); existing definitions unchanged.
+- Per-slice numbers wait for Day 3 (evaluate is still a stub). Expect cold recall about 0.
