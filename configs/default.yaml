@@ -16,7 +16,7 @@ data:
   positive_min_rating: 4
   prefer_verified: true
   min_user_positives: 3
-  max_interactions: 500000    # subsample USERS (not events) if larger
+  max_interactions: 2000000    # subsample USERS (not events) if larger
   sample_lines: 200000        # for quick local dev runs
   n_buckets: 32               # ETL: users hashed into this many independent buckets (RAM)
   chunk_rows: 1000000         # ETL: rows held in RAM before writing bucket files
