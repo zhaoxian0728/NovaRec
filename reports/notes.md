@@ -81,3 +81,13 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - `evaluate` reports Recall@100, Recall@10, NDCG@10 for all/cold/longtail/warm (+ no_positive_history if present); users with no target in a slice are NaN and skipped. Fewer than 100 columns raises; -1 padding passes through. Cold slice under 1,000 users is printed as UNSTABLE and flagged in an `unstable` column.
 - Choices: leaf category id 0 (unknown) is not counted as a category; cold share is computed per user over valid top-10 slots (no valid slots = NaN, skipped), then averaged with nanmean; `compare` also refuses results whose NaN patterns differ.
 - Sanity guard passed on toy data: Popularity cold Recall@100 = 0. No real-data numbers yet (full data is on Drive).
+
+
+## Day 3d: Popularity baseline (real data, validation window)
+- Run on Colab (CPU) with scripts/run_popularity.py. Validation window only: cutoff T1 = 2022-12-13 14:14, catalog 296,807 items. The test window was not run; that waits for Day 8 (CLAUDE.md rule 4).
+- Recall@100 overall 0.0279; warm 0.0530; long-tail 0.0000; cold 0.0000; no-positive-history 0.0000.
+- NDCG@10 overall 0.0025; Recall@10 overall 0.0043.
+- Cold share in top-10 = 0, as expected: Popularity never recommends items with no past positives. This is the sanity check, and it passed.
+- User counts per slice match the split: all 43,584, cold 6,374, long-tail 16,502, warm 26,405, no-positive-history 7,943.
+- Coverage is about 0.0003 (about 100 distinct items out of 296,807), which rounds to 0.0000 in the table. Show more decimals for this metric next time.
+- Surprise: none. These are the expected low numbers for the weakest baseline; later models must beat them.
