@@ -1,5 +1,5 @@
 """Shared setup for Colab/Kaggle notebooks: detect platform, clone/pull repo, link data+artifacts to persistent storage."""
-import os, subprocess, sys
+import importlib, os, subprocess, sys
 from pathlib import Path
 
 REPO_URL = "https://github.com/zhaoxian0728/NovaRec.git"

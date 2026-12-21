@@ -8,16 +8,18 @@ Amazon Reviews 2023 (McAuley Lab), category **Sports_and_Outdoors**: ~10.3M user
 Use the **raw** files, **not** the 5-core benchmark (5-core removes exactly the rare/new items we study).
 
 Review fields: `rating, title, text, asin, parent_asin, user_id, timestamp, verified_purchase, helpful_vote`.
-**Day-1 check:** timestamp looks like Unix **milliseconds** (13 digits) — confirm, then set `data.timestamp_unit` in `configs/default.yaml`.
+**Timestamp unit:** Unix **milliseconds** (13 digits), confirmed Day 1 (`data.timestamp_unit: ms`). The ETL still detects the unit from a sample and converts everything to Unix seconds.
 
 ## ETL steps
 | Step | Rule |
 |---|---|
-| Acquire | Stream line-by-line (never load 9 GB). Keep needed columns only. Write Parquet. Keep recent window (~last 3 years). |
-| Clean | item_id = `parent_asin`. Drop rows with missing ids/timestamps. Keep a user's **first** event per item. |
-| Label | positive = rating ≥ 4 (prefer `verified_purchase`; report how many rows that drops). Unobserved ≠ negative. |
-| Filter | Users with ≥ 3 positives. **Never filter items by future counts.** If still large, subsample **users** (not events) to ~200k–500k interactions. |
-| Features | Category path + TF-IDF(title+features+description) → 128-d Truncated SVD, **fit on train-period items only**. Exclude `average_rating`, `rating_number`, review text. |
+| Global first review | While streaming the FULL reviews file (all years, all users, all ratings), record each item's earliest review time. Saved as `item_global_first_ts.parquet`. This defines cold items. Never compute it from windowed or subsampled data. |
+| Acquire | Stream line-by-line (never load 9 GB). Keep needed columns only. Write Parquet. Keep recent window (last `data.window_years` years, measured back from the latest timestamp in the data). |
+| Clean | item_id = `parent_asin`. Drop rows with missing ids/timestamps. Keep a user's **first** event per item (earliest timestamp). |
+| Label | positive = rating ≥ 4 (prefer `verified_purchase` via `data.prefer_verified`; report how many rows that drops). Rows with label 0 stay in the file. Unobserved ≠ negative. |
+| Filter | Users with ≥ 3 positives (counted over the whole window). **Never filter items by future counts.** If still large, subsample **users** (not events) to `data.max_interactions` (~200k–500k) with a fixed seed. |
+| Metadata | Keep only item_id, title, features, description, categories, main_category. Items with no metadata keep their interactions and get `has_meta = False`. |
+| Features | Category path + TF-IDF(title+features+description) → 128-d Truncated SVD, **fit on train-period items only**. Exclude `average_rating`, `rating_number`, price, images, review text. |
 
 ## Chronological split (global cutoffs)
 ```
@@ -26,11 +28,11 @@ Review fields: `rating, title, text, asin, parent_asin, user_id, timestamp, veri
         ... ranker labels [T0,T1) ... │
  T0                                   T1            T2
 ```
-- Test = last ~10% of time; validation = the 10% before; **T0** = last ~10% of *train* time.
+- Cutoffs use the **calendar time span** of the kept window (not event counts): test = last ~10% of the span; validation = the 10% before; **T0** = last ~10% of the *train* span.
 - Tune on train→val; refit on train+val; report **test once**.
 - A user's input history uses only events before the relevant cutoff. Evaluated users need ≥ 1 training event (user cold-start out of scope).
-- **Cold** (temporal) = 0 interactions before the training cutoff; **long-tail** = 1–5; **warm** = >5.
-- Eligible catalog at test time = every item with metadata appearing in data up to end of test. Cold items compete with warm ones in the same ranking.
+- **Cold** (temporal) = the item's GLOBAL first review time `first_ts` (earliest review over all years and all users, computed before the window filter and before user subsampling) is at or after the training cutoff. **Long-tail** = 1–5 and **warm** = >5 POSITIVE training interactions (rating ≥ 4, verified if `prefer_verified`). Never define cold from the windowed or subsampled data: that would make old items, or items thinned by user subsampling, look new.
+- Eligible catalog at test time = every item with metadata (`has_meta`) appearing in data up to end of test. Cold items compete with warm ones in the same ranking.
 - **Day-1 check:** count test users with ≥1 cold target. Too few → widen test window.
 
 ## Ranker windows (one window back)
@@ -41,8 +43,9 @@ Review fields: `rating, title, text, asin, parent_asin, user_id, timestamp, veri
 All ranker features are computed **as of window start**, never from events inside the window.
 
 ## Files produced
+`data/interim/item_global_first_ts.parquet` — item_id, first_ts (global earliest review time, seconds).
 `data/interim/interactions.parquet` — user_id, item_id, ts (seconds), rating, verified, label.
-`data/interim/items.parquet` — item_id, title, features, description, categories, main_category, first_ts.
+`data/interim/items.parquet` — item_id, title, features, description, categories, main_category, has_meta, first_ts (GLOBAL earliest review time), first_ts_window (earliest interaction in the final interactions).
 `artifacts/cutoffs.json` — T0, T1, T2.
 Raw & processed data stay out of git (see `.gitignore`); keep them on Drive/Kaggle.
 
@@ -50,6 +53,8 @@ Raw & processed data stay out of git (see `.gitignore`); keep them on Drive/Kagg
 - [ ] timestamp unit confirmed; range printed as dates
 - [ ] counts: users, items, positives, sparsity
 - [ ] % rows dropped by verified_purchase filter
+- [ ] items with no metadata (count)
+- [ ] items whose global first_ts is earlier than their first in-window interaction (would have been wrongly called cold)
 - [ ] items per slice (cold/long-tail/warm) per window
 - [ ] test users with ≥1 cold target (number!)
-- [ ] no item/user filters use future information
+- [ ] item filters never use future counts; the min-3-positives user filter is counted over the whole window (accepted user-level shortcut)
