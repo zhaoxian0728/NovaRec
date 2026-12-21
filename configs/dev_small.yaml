@@ -1,0 +1,7 @@
+# Overrides for quick local runs on a tiny sample (merged on top of default.yaml)
+data: {sample_lines: 100000, max_interactions: 50000}
+models:
+  mf_bpr: {epochs: 2}
+  two_tower: {epochs: 2}
+ranker: {max_users: 2000}
+eval: {bootstrap_samples: 100}

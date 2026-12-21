@@ -1,0 +1,47 @@
+# 03 · Glossary (plain words)
+
+| Term | Meaning |
+|---|---|
+| **Recommender system** | Software that picks which products to show each user. |
+| **Interaction** | One user–item event (here: a review). |
+| **Positive** | Interaction with rating ≥ 4. We treat it as "user liked it". |
+| **Unobserved pair** | User never reviewed item. It is *unknown*, **not** "disliked". |
+| **Cold-start** | A new product (or user) with no history. |
+| **Cold item** | Item whose first interaction is after the training cutoff (0 train positives). |
+| **Long-tail item** | 1–5 train interactions. **Warm**: more than 5. |
+| **Collaborative filtering (CF)** | Recommend using patterns of who liked what, ignoring item content. |
+| **Content-based** | Recommend using item descriptions/categories. |
+| **Hybrid** | Combines CF-style ID signals and content. |
+| **Embedding** | A learned list of numbers (vector) representing a user or item. |
+| **Matrix factorization (MF)** | Learn a vector per user and per item; score = dot product. |
+| **BPR** | Training loss: liked item should score higher than a random unseen one. |
+| **Two-Tower** | Two neural nets (user tower, item tower) mapping to the same space; score = dot product. |
+| **MLP** | Small neural net made of linear layers + ReLU. |
+| **ID dropout** | Randomly hide the item-ID embedding in training so the model must use content. |
+| **e_UNK** | The shared "unknown ID" embedding used for hidden/cold items. |
+| **In-batch softmax** | Treat the other positives in a batch as negatives. Efficient. |
+| **logQ correction** | Subtract log(item frequency) from logits to fix popularity bias of in-batch negatives. |
+| **τ (temperature)** | Divides the logits; small τ = sharper softmax. |
+| **TF–IDF** | Turns text into word-weight vectors (rare words weigh more). |
+| **SVD / Truncated SVD** | Compresses big sparse vectors to 128 dense numbers. |
+| **L2-normalise** | Scale a vector to length 1 so dot product = cosine. |
+| **Cosine similarity** | Similarity of direction of two vectors (−1..1). |
+| **FAISS** | Library for fast vector search. `IndexFlatIP` = exact inner-product search. |
+| **ANN / HNSW** | Approximate nearest-neighbour search (faster, may miss some). We use exact. |
+| **Retrieval / Ranking / Re-ranking** | Stage 1 net / Stage 2 judge / Stage 3 editor. |
+| **XGBoost / LambdaMART** | Boosted decision trees trained to order a list so NDCG is high. |
+| **Group / qid** | One user's list of candidates; the ranker orders within a group. |
+| **MMR** | Maximal Marginal Relevance: pick items that are relevant *and* unlike those already picked. |
+| **Recall@K** | Share of the user's held-out positives that appear in our top-K. |
+| **NDCG@K** | Like recall but rewards hits near the top (discount 1/log2(rank+1)). |
+| **Intra-list diversity** | 1 − mean pairwise cosine in the top-10. |
+| **Coverage** | Distinct items shown across all users. |
+| **Slice** | Metrics computed only for warm / long-tail / cold target items. |
+| **Bootstrap CI** | Resample users 1,000× to get a 95% confidence interval. **Paired** = same users for both models, CI of the difference. |
+| **Data leakage** | Using information from the future (or the answers) when training/evaluating. Makes results fake. |
+| **As-of time** | Rule: features only use events strictly before this time. |
+| **Parquet** | Compact columnar file format; fast to read. |
+| **Parent ASIN** | Amazon's product-family id; merges colour/size variants. We use it as item id. |
+| **Epoch / batch** | One pass over data / group of examples per step. |
+| **Early stopping** | Stop training when validation stops improving. |
+| **Latency p50 / p95** | Median / 95th-percentile response time. |

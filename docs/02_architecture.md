@@ -1,0 +1,67 @@
+# 02 · Architecture
+
+## Pipeline
+```
+Raw reviews+meta ─► ETL (stream, filter, join on parent_asin) ─► Time split (T0<T1<T2)
+                                  │
+                    Item features (category + TF-IDF→128-d SVD, fit on train items)
+                                  │
+   ┌───────────── Stage 1: Retrieval (compare 4 models, same split, same eval) ─────────────┐
+   │ Popularity │ MF+BPR │ Content-kNN │ Hybrid Two-Tower (ID dropout + logQ)             │
+   └────────────────────────────────────────┬──────────────────────────────────────────────┘
+                                            ▼ top-100 per user
+                     Stage 2: XGBoost ranker (LambdaMART, one group per user)
+                                            ▼
+                     Stage 3: MMR re-ranker (+ category cap, cold floor) → top-10
+                                            ▼
+                         Serve: FAISS IndexFlatIP + FastAPI
+```
+Ranking and re-ranking only **re-order** the Two-Tower's top-100, so Recall@100 never changes after Stage 1; they are scored on top-10 quality.
+
+## Repo ↔ pipeline map
+| Pipeline part | Code |
+|---|---|
+| Download / ETL | `src/novarec/data/download.py`, `etl.py` |
+| Split + slices | `data/split.py` |
+| Item features | `data/features.py` |
+| Retrievers | `models/{popularity,mf_bpr,content_knn,two_tower}.py` |
+| Metrics, CIs, diversity | `eval/` |
+| Ranker | `ranking/features.py`, `ranking/xgb_ranker.py` |
+| Re-ranker | `rerank/mmr.py` |
+| Serving | `serve/{index,pipeline,api}.py` |
+
+## Models (math in plain words)
+- **Popularity**: `s(u,i) = #train positives of i`. Bestsellers for all. Zero on cold items.
+- **MF+BPR**: user vector `p_u`, item vector `q_i` (64-d). Loss `-log σ(s(u,i+) − s(u,i−)) + λ‖Θ‖²`: pull liked items closer than random ones. Cold items have no trained `q_i`.
+- **Content-kNN**: user profile = mean content vector of history; score = cosine. No training; treats cold = warm.
+- **Hybrid Two-Tower**: user tower (user-ID emb + mean content of history → 2-layer MLP → L2-norm 64-d) and item tower (item-ID emb **or shared `e_UNK`** + category emb + content → MLP → L2-norm 64-d). Score = dot product.
+  - **ID dropout**: during training replace the item-ID embedding by `e_UNK` with prob p∈{0.3,0.5}, so the model also learns from content. At inference every cold item uses `e_UNK`.
+  - **Loss**: in-batch softmax with **logQ correction**: `logits = z_u @ z_i.T / τ − log q[item]`; diagonal is the positive. Corrects the bias that popular items appear as negatives more often.
+
+## Stage 2: ranker features (all "as of" the window start)
+| Group | Features |
+|---|---|
+| Retrieval | Two-Tower score; rank in the 100; content-kNN cosine; MF score (NaN if cold) |
+| Item | log(1+train positives); positives in last 30 days; item age in days (NaN if cold); `is_cold`; top-level category id |
+| User | history length; days since last event; mean log-popularity of history |
+| User×item | share of history in item's category; cosine of item content with user's last item |
+
+Excluded forever: `average_rating`, `rating_number`, review text (future leakage). Missing values stay NaN.
+Training: `XGBRanker(objective="rank:ndcg")`, rows sorted by user, `qid=user`, early stopping on a 10% user hold-out. Users with no positive in their 100 are dropped (report how many).
+
+## Stage 3: re-ranker
+MMR greedy: `i* = argmax_{i∉S} [ λ·ŝ_i − (1−λ)·max_{j∈S} cos(c_i,c_j) ]`, ŝ = ranker score min-max scaled per user, λ ∈ {0.7, 0.85, 1.0} (1.0 = off). Rules: ≤3 per leaf category; if no cold item in top-10 but one in the 100, swap best cold into slot 10.
+
+## Time windows (who is trained on what)
+| Used for | Retriever trained on | Ranker: candidates → labels | Scored on |
+|---|---|---|---|
+| Validation | t < T1 | retriever fit t<T0 → labels in [T0,T1) | [T1,T2) |
+| Test (once) | t < T2 (refit) | retriever fit t<T1 → labels in [T1,T2) | t ≥ T2 |
+
+So the Two-Tower is trained 3×: t<T0, t<T1, t<T2 (same settings).
+
+## Serving request flow
+`/recommend?user_id=` → user tower → FAISS exact top-(100+m) → drop seen → features + XGBoost re-sort → MMR + rules → top-K with titles. Item tower vectors (cold items included) are computed offline. Latency reported per stage (p50/p95).
+
+## Artifacts (written under `artifacts/`, synced to Drive)
+`interactions.parquet`, `items.parquet`, `cutoffs.json`, `content.npy`, `item_index.json`, `mf.pt`, `two_tower_T{0,1,2}.pt`, `candidates_{T0,T1,T2}.parquet`, `ranker_{val,test}.json`, `faiss.index`, `results/*.csv`.

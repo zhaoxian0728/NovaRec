@@ -1,0 +1,22 @@
+# data & artifacts (big; live in Google Drive / Kaggle datasets, not git)
+data/raw/*
+data/interim/*
+data/processed/*
+artifacts/*
+!**/.gitkeep
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+# secrets / env
+.env
+kaggle.json
+# os / editor
+.DS_Store
+.vscode/*.log
