@@ -55,3 +55,12 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - TF-IDF, SVD and the category vocab (id 0 = unknown) are refit per cutoff T0/T1/T2 on items with has_meta and global first_ts < cutoff; same row order (sorted item_id) in all windows.
 - Sample-data smoke test only (not real numbers): neighbours of cold items look sensible; most sample items have no metadata, so many empty texts.
 - TODO: run `python scripts/run_features.py` on Colab and record variance kept, empty-text counts and cold coverage here.
+
+
+## Day 2b: item content features (real data, Colab CPU)
+- Three separate fits, one per retriever cutoff, each on items with has_meta=True and global first_ts < cutoff. Cold items (first_ts >= cutoff) are transformed, never fitted.
+- Fit items: T0 272,363 / T1 284,043 / T2 296,807. TF-IDF vocabulary 50,000 words and phrases; SVD to 128 numbers per item (float32, unit length).
+- Variance kept by the 128 numbers: 15.7% (T0), 15.8% (T1), 15.8% (T2). Low but normal for text; it is a compact summary.
+- Cold items: 28,293 (T0), 16,613 (T1), 3,849 (T2). 100% have a non-zero vector. Only 2 items have empty text.
+- Spot check: nearest neighbours of cold items look sensible (hand warmers, swim caps, fishing rod holders, Okuma rods). A few weak matches, e.g. a FOCO shoe near a shirt.
+- Surprise: the run takes about 30 minutes on Colab CPU. Outputs are in artifacts/features/{T0,T1,T2}/ plus a shared item_index.json (on Drive).
