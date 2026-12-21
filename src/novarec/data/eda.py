@@ -20,6 +20,10 @@ import numpy as np
 import orjson
 import pandas as pd
 
+from novarec.data.split import classify_items, compute_cutoffs
+from novarec.data.split import eval_targets as window_targets
+from novarec.data.split import eval_windows as windows
+
 SLICES = ["cold", "longtail", "warm", "no_positive_history"]
 
 
@@ -112,21 +116,6 @@ def plot_monthly_volume(inter: pd.DataFrame, out_dir: str | Path) -> Path:
 
 
 # --------------------------------------------------------------------------- cutoffs
-def compute_cutoffs(inter: pd.DataFrame, split_cfg: dict) -> dict:
-    """Cutoffs from the CALENDAR span of the kept window (not event counts), unix seconds.
-
-    start = midnight (UTC) of the first day in the data; end = latest timestamp.
-    T2 = end - test_frac*span ; T1 = T2 - val_frac*span ; T0 = T1 - ranker_frac*(T1 - start).
-    """
-    start = int(pd.Timestamp(int(inter["ts"].min()), unit="s").normalize().timestamp())
-    end = int(inter["ts"].max())
-    span = end - start
-    t2 = end - split_cfg["test_frac_time"] * span
-    t1 = t2 - split_cfg["val_frac_time"] * span
-    t0 = t1 - split_cfg["ranker_frac_time"] * (t1 - start)
-    return {"window_start": start, "T0": t0, "T1": t1, "T2": t2, "window_end": end}
-
-
 def save_cutoffs_preview(cutoffs: dict, path: str | Path = "artifacts/cutoffs_preview.json"):
     """Preview only. Never writes artifacts/cutoffs.json (that is the real split's job)."""
     path = Path(path)
@@ -139,48 +128,7 @@ def save_cutoffs_preview(cutoffs: dict, path: str | Path = "artifacts/cutoffs_pr
     return path
 
 
-def windows(cutoffs: dict) -> dict:
-    """The four evaluation windows: name -> (C, lo, hi). Targets are positives with lo <= ts < hi."""
-    t0, t1, t2 = cutoffs["T0"], cutoffs["T1"], cutoffs["T2"]
-    return {
-        "validation": (t1, t1, t2),
-        "test": (t2, t2, float("inf")),
-        "ranker_A": (t0, t0, t1),
-        "ranker_B": (t1, t1, t2),
-    }
-
-
 # --------------------------------------------------------------------------- slices
-def classify_items(inter: pd.DataFrame, items: pd.DataFrame, C: float, longtail_max: int = 5):
-    """Return (slice per item_id, positive count before C per item_id)."""
-    pos_before = (inter.loc[(inter["label"] == 1) & (inter["ts"] < C), "item_id"]
-                  .value_counts())
-    it = items.set_index("item_id")
-    n = pos_before.reindex(it.index).fillna(0).astype(int)
-    sl = pd.Series("warm", index=it.index, dtype=object)
-    sl[n <= longtail_max] = "longtail"
-    sl[n == 0] = "no_positive_history"
-    sl[it["first_ts"] >= C] = "cold"          # global first review: decided from items only
-    return sl, n
-
-
-def window_targets(inter, items, C, lo, hi, longtail_max: int = 5):
-    """Valid targets in [lo, hi) for cutoff C, with their slice, plus drop counts."""
-    sl, _ = classify_items(inter, items, C, longtail_max)
-    has_meta = items.set_index("item_id")["has_meta"]
-    tg = inter[(inter["label"] == 1) & (inter["ts"] >= lo) & (inter["ts"] < hi)]
-    n_all = len(tg)
-    tg = tg[tg["item_id"].map(has_meta).fillna(False).astype(bool)]
-    dropped_meta = n_all - len(tg)
-    users_before = tg["user_id"].nunique()
-    prior = inter.loc[(inter["label"] == 1) & (inter["ts"] < C), "user_id"].unique()
-    tg = tg[tg["user_id"].isin(prior)]
-    stats = {"targets_dropped_no_meta": dropped_meta,
-             "users_dropped_no_prior_positive": users_before - tg["user_id"].nunique()}
-    tg = tg.assign(slice=tg["item_id"].map(sl))
-    return tg, stats
-
-
 def window_table(inter, items, cutoffs: dict, split_cfg: dict) -> pd.DataFrame:
     lt = split_cfg["longtail_max_train_interactions"]
     rows = []
