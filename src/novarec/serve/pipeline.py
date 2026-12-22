@@ -50,6 +50,13 @@ class UnknownUserError(KeyError):
         return str(self.args[0]) if self.args else "unknown user"
 
 
+class UnknownItemError(KeyError):
+    """The item id is not in the exported item list (items_meta.parquet)."""
+
+    def __str__(self) -> str:
+        return str(self.args[0]) if self.args else "unknown item"
+
+
 def bundle_files() -> list[str]:
     return [f"{a}.npy" for a in ARRAYS] + list(JSONS) + list(OTHER)
 
@@ -101,6 +108,9 @@ class Pipeline:
         self.titles = np.array(meta["title"], dtype=object)
         self.leaf_names = np.array(meta["leaf_name"], dtype=object)
         n_items = len(self.item_ids)
+        self.item_row = {str(i): r for r, i in enumerate(self.item_ids.tolist())}
+        self.parity_users = [str(u) for u in
+                             json.loads((d / "parity.json").read_text()).get("users", [])]
         for name, arr in (("item_vecs", self.item_vecs), ("content", self.content),
                           ("item_feats", self.item_feats), ("is_cold", self.is_cold)):
             if len(arr) != n_items:
@@ -129,6 +139,27 @@ class Pipeline:
                 f"unknown user {user_id!r}: no usable positive before T2, so there is no user "
                 f"vector (user cold-start is out of scope).")
         return r
+
+    def item_index(self, item_id) -> int:
+        r = self.item_row.get(str(item_id))
+        if r is None:
+            raise UnknownItemError(f"unknown item {item_id!r}: it is not in the serving item list.")
+        return r
+
+    def history(self, user_id, limit: int = 10) -> tuple[np.ndarray, int]:
+        """(first `limit` liked item rows before T2, total count). ContentKNN order, NOT time order."""
+        r = self.user_index(user_id)
+        h = self.knn_items[self.knn_ptr[r]:self.knn_ptr[r + 1]]
+        return h[:int(limit)], len(h)
+
+    def similar(self, item_id, k: int = 10) -> tuple[np.ndarray, np.ndarray]:
+        """Catalog items whose item-tower vector has the largest dot product with this item's
+        vector, best first, the item itself left out: (item rows, scores)."""
+        row = self.item_index(item_id)
+        scores, rows = search(self.index, self.item_vecs[row], int(k) + 1)
+        items = self.catalog_idx[rows]
+        keep = items != row
+        return items[keep][:int(k)], scores[keep][:int(k)]
 
     def retrieve(self, urow: int):
         """Two-Tower top k_retrieval unseen catalog items: (item rows, tt_score, rank 1..m)."""

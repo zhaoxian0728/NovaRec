@@ -19,6 +19,16 @@ pytest            # unimplemented parts show as "skipped": that's expected
 ```
 Then open `docs/06_schedule.md` and follow the days in order, pasting the files in `prompts/` into Claude Code.
 
+## Run the demo
+1. **Get the serving files.** Download `serving_bundle.zip` (written by `notebooks/09_export_serving.ipynb`) and unzip it into `artifacts/`, so that `artifacts/serving/settings.json` exists. Optional check: `.venv\Scripts\python.exe scripts\check_serving.py`.
+2. **Start the server** from the repo root (it takes a few seconds to load the files; wait for `Application startup complete`):
+   ```
+   .venv\Scripts\python.exe -m uvicorn novarec.serve.api:app
+   ```
+3. **Open http://127.0.0.1:8000/docs** in a browser. Try `/demo_users`, then `/history` and `/recommend` for one of those users (click an endpoint → *Try it out* → *Execute*).
+4. Optional, in a second terminal: `.venv\Scripts\python.exe scripts\demo_requests.py` prints a full example.
+5. Stop the server with **Ctrl+C** in its terminal.
+
 ## Folder map
 | Path | What |
 |---|---|
