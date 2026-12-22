@@ -197,3 +197,11 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Every stage keeps all 100 candidates (new top 10, then the rest in ranker order), so Recall@100 cannot change. Ties go to the better ranker position; lam=1.0 gives the ranker order exactly. Batch and one-user MMR match exactly on toy data; on the real run up to 2 of 200 sampled users may differ (float rounding on near-ties) before the script stops.
 - Lambda and use_rules follow the rule fixed in the prompt (NDCG@10 >= 98% of stage B, diversity CI above 0); the script prints the final.yaml block and does not write it. Added `rerank.use_rules: true` to default.yaml.
 - Checked: categories.npz leaf ids are bare leaf names from the T1 vocabulary, so "Gloves" under several parents counts as one category for the cap, and a cold item with a leaf name new at T1 gets id 0 (never capped). Real numbers wait for the Colab run (notebooks/08a_rerank_val.ipynb).
+
+## Day 8a results: MMR and rules on validation (Colab CPU)
+- Lambda rule fixed in advance: NDCG@10 at least 98% of the ranker's, diversity change CI above 0, then highest diversity. All sanity checks PASS.
+- lambda 0.7: NDCG@10 0.0068 (93.8% of B), diversity 0.697, does not qualify. lambda 0.85: NDCG@10 0.0071 (98.2% of B), diversity 0.628, chosen.
+- C (0.85) minus B: NDCG@10 all -0.0001 [-0.0003, +0.0000]; diversity +0.0658 [+0.0653, +0.0664]. Criterion 5 holds on validation, but only narrowly.
+- Rules (max 3 per category + cold floor): NDCG@10 0.0069 (95.4% of B), so use_rules = false.
+- Surprise: the rules raised cold share in the top 10 (0.0139 -> 0.0240) but lowered cold NDCG@10 (0.0025 -> 0.0014; diff -0.0011 [-0.0016, -0.0006]). Showing more cold items is not the same as showing the right ones.
+- 6,060 users got a cold item swapped in; 2,469 swaps were blocked by the cap; 529 lists had to be filled past the cap.

@@ -1,12 +1,21 @@
+# Final choices, all made on validation. Merged on top of default.yaml.
 models:
   two_tower:
     lr: 0.001
     weight_decay: 1.0
     tau: 0.05
     id_dropout: 0.3
+ranker:
+  params:
+    max_depth: 4
+    learning_rate: 0.05
+    n_estimators: 500
+    subsample: 0.8
+    colsample_bytree: 0.8
+rerank:
+  mmr_lambda: 0.85
+  use_rules: false
 final:
   fixed_epochs: 2
   t1_checkpoint: tuning/lr0.001_wd1_tau0.05/two_tower_T1.pt
-ranker:
-  # Day 7b: fixed in advance (no search). Small trees: only ~2,800 users can teach the ranker.
-  params: {max_depth: 4, learning_rate: 0.05, n_estimators: 500, subsample: 0.8, colsample_bytree: 0.8}
+  mf_fixed_epochs: 5
