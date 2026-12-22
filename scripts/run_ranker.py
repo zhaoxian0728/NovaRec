@@ -158,15 +158,17 @@ def to_recs(ranked: pd.DataFrame, rank_col: str, user_ids, item_index, width: in
 
 
 # ---------------------------------------------------------------------- checks
-def check_stage_a(table: pd.DataFrame, tuning_csv: Path, run_name: str) -> None:
-    """Stage A (Two-Tower order) must equal the chosen 06a run: every metric, mean and CI."""
+def check_stage_a(table: pd.DataFrame, tuning_csv: Path, run_name: str, stage: str = STAGE_A,
+                  label: str = "the 06a table") -> None:
+    """`stage` (default: A, Two-Tower order) must equal row `run_name` of a saved table
+    (default: the chosen 06a run): every metric, mean and CI."""
     df = pd.read_csv(tuning_csv)
     ref = df[df["model"] == run_name].set_index("slice")
     if ref.empty:
         raise SystemExit(f"STOP: run '{run_name}' is not in {tuning_csv}.")
-    mine = table[table["model"] == STAGE_A].set_index("slice")
+    mine = table[table["model"] == stage].set_index("slice")
     bad = []
-    print(f"\nSanity check: stage A vs {tuning_csv} (run {run_name}), tolerance {SANITY_TOL}")
+    print(f"\nSanity check: {stage} vs {tuning_csv} (run {run_name}), tolerance {SANITY_TOL}")
     for s in [s for s in mine.index if s in ref.index]:
         for m in rb.METRICS:
             for c in (m, f"{m}_lo", f"{m}_hi"):
@@ -174,15 +176,16 @@ def check_stage_a(table: pd.DataFrame, tuning_csv: Path, run_name: str) -> None:
                 if not (abs(got - exp) <= SANITY_TOL or (np.isnan(got) and np.isnan(exp))):
                     bad.append(f"{s} {c} {got:.6f} vs {exp:.6f}")
     if bad:
-        raise SystemExit("STOP: stage A does not match the 06a table: " + "; ".join(bad))
+        raise SystemExit(f"STOP: {stage} does not match {label}: " + "; ".join(bad))
     print("  PASS")
 
 
-def check_same_items(rec_a, rec_b, res_a, res_b, k_ret: int) -> None:
+def check_same_items(rec_a, rec_b, res_a, res_b, k_ret: int, names=("A", "B")) -> None:
     same_sets = np.array_equal(np.sort(rec_a, axis=1), np.sort(rec_b, axis=1))
     same_r = all(np.array_equal(res_a.per_user[(s, m)], res_b.per_user[(s, m)], equal_nan=True)
                  for (s, m) in res_a.per_user if m == f"Recall@{k_ret}")
-    print(f"Sanity check: same items per user in A and B: {'PASS' if same_sets else 'FAIL'}; "
+    print(f"Sanity check: same items per user in {names[0]} and {names[1]}: "
+          f"{'PASS' if same_sets else 'FAIL'}; "
           f"Recall@{k_ret} identical per user: {'PASS' if same_r else 'FAIL'}")
     if not (same_sets and same_r):
         raise SystemExit("STOP: re-ranking changed the candidate sets.")

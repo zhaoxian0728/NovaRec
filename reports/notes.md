@@ -191,3 +191,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Top-10: diversity 0.543 -> 0.562, cold share 0.0006 -> 0.0156, coverage 0.022 -> 0.029.
 - Top features by total gain: rank 20%, item_pos_30d 14%, item_age_days 12%, tt_score 10%.
 - Limit: a cold item is in the catalog only if it got a review during the scoring window. The ranker may partly learn "new item = likely positive", so the cold gain may be smaller in a real shop. One seed only.
+
+## Day 8a: MMR re-ranker + rules (code + toy tests; no real numbers yet)
+- Implemented `mmr` (one user, readable reference), `mmr_batch` (float32, chunks of users), `full_order` and `apply_rules` (category cap + cold floor) in rerank/mmr.py, and `scripts/run_rerank.py`: stages A / B / C (lam 0.7, 0.85, 1.0) / D on all validation users with the shared evaluate(), paired CIs (C-B, D-C, D-B) and a paired CI for the per-user diversity change.
+- Every stage keeps all 100 candidates (new top 10, then the rest in ranker order), so Recall@100 cannot change. Ties go to the better ranker position; lam=1.0 gives the ranker order exactly. Batch and one-user MMR match exactly on toy data; on the real run up to 2 of 200 sampled users may differ (float rounding on near-ties) before the script stops.
+- Lambda and use_rules follow the rule fixed in the prompt (NDCG@10 >= 98% of stage B, diversity CI above 0); the script prints the final.yaml block and does not write it. Added `rerank.use_rules: true` to default.yaml.
+- Checked: categories.npz leaf ids are bare leaf names from the T1 vocabulary, so "Gloves" under several parents counts as one category for the cap, and a cold item with a leaf name new at T1 gets id 0 (never capped). Real numbers wait for the Colab run (notebooks/08a_rerank_val.ipynb).

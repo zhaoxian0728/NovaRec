@@ -57,6 +57,7 @@ rerank:
   mmr_lambda: 0.85           # choose on val from {0.7, 0.85, 1.0}
   category_cap: 3
   cold_floor: true
+  use_rules: true            # stage D = MMR + category cap + cold floor; set on val (Day 8a)
 serve:
   host: 0.0.0.0
   port: 8000
