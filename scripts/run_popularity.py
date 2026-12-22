@@ -30,6 +30,11 @@ def run_window(inter, items, cutoffs, item_index, name, cfg, features_dir,
                model_cls=Popularity) -> dict:
     """Fit, recommend, evaluate and compute beyond-accuracy numbers for one window."""
     prep = prepare_window(inter, items, item_index, cutoffs, name, cfg)
+    return fit_and_score(model_cls, inter, items, cutoffs, item_index, prep, cfg, features_dir)
+
+
+def fit_and_score(model_cls, inter, items, cutoffs, item_index, prep, cfg, features_dir) -> dict:
+    """Fit a model without training settings (Popularity, ContentKNN) and score the window."""
     model = model_cls().fit(inter, items, cutoffs=cutoffs, window=prep["cut_name"],
                             item_index=item_index, seed=cfg["seed"], features_dir=features_dir)
     return score_window(model, prep, cfg, features_dir)

@@ -103,8 +103,22 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Paired diff (ContentKNN minus Popularity) is significant in every slice: positive on cold and long-tail, negative on warm and all.
 - Top-10: diversity 0.73 (Popularity) vs 0.16 (ContentKNN); cold share 0 vs 0.048; coverage 0.00004 vs 0.46446.
 - Takeaway: content-only recovers cold items but is weak on warm; later models must keep the cold gain and beat Popularity on warm.
+
 ## Day 4: MF+BPR (code + toy tests + local smoke run; no real numbers yet)
 - Implemented `novarec.models.mf_bpr.MFBPR` (PyTorch): 64-d user/item vectors, loss -log sigmoid(s(u,i+) - s(u,i-)), AdamW. Trains only on positives with ts < C (T1). One negative per positive, drawn from items known at C (has_meta, first_ts < C; cold items never used), with 3 vectorised resamples of known positives. All settings come from `models.mf_bpr` in the config.
 - Untrained items (cold, or no positive before C) get one fixed score (-1e9), so they rank below every trained item. Cold recall near 0 is expected. Early stopping uses the shared `evaluate` (Recall@100) on a fixed, seeded subset of 10,000 validation users. Checkpoints: artifacts/mf_last.pt every epoch, artifacts/mf.pt for the best epoch; `--resume` gives exactly the same weights as an uninterrupted run (tested).
 - `scripts/run_mf_bpr.py` prints MF+BPR next to Popularity and ContentKNN (table with CIs, paired MF-minus-ContentKNN and MF-minus-Popularity differences, beyond-accuracy) and saves reports/val_mf_bpr.csv. Small refactors so nothing is copied: `run_popularity.prepare_window` / `score_window` and `run_baselines.report`.
 - Local smoke run (sample, configs/dev_small.yaml, 2 epochs): pipeline and resume work end to end. 691 of 2,418 catalog items untrained. The numbers are meaningless at this size (205 users, model barely trained after 2 epochs). Real numbers wait for the GPU run of notebooks/04_mf_bpr.ipynb.
+
+## Day 4: MF+BPR on validation (Colab GPU)
+- 910,732 training positives, 222,986 users; 53,806 of 296,807 catalog items untrained (fixed score -1e9). Best epoch 5 of 8 (early stop); overfits after that.
+- Recall@100 all / cold / long-tail / warm: MFBPR 0.0169 / 0.0000 / 0.0002 / 0.0326; Popularity 0.0279 / 0 / 0 / 0.0530; ContentKNN 0.0146 / 0.0227 / 0.0141 / 0.0118.
+- Negative result: MFBPR is below Popularity on warm (paired diff -0.0204, CI excludes 0) and overall; above ContentKNN on warm (+0.0208).
+- Top-10: diversity 0.749, cold share 0, coverage 0.011.
+- Next: Day 5 Two-Tower; tune MF weight decay and dimension on validation on Day 6.
+
+## Day 5: hybrid Two-Tower (code + toy tests + local smoke run; no real numbers yet)
+- Implemented `novarec.models.two_tower.TwoTower` (any window T0/T1/T2, checkpoints two_tower_{window}[_last].pt). User tower = user ID + mean content of earlier liked items; item tower = item ID (or e_UNK) + leaf category + content; 2-layer MLPs, L2-normalised 64-d. ID dropout p from config. In-batch softmax with logQ (add-one smoothed item frequencies from training positives only); same item / same user elsewhere in the batch is masked. New config switches `use_id` / `use_content` for the 05b ablation.
+- History rule: each training pair sees only that user's positives with ts strictly before the pair (never its own item, not same-timestamp items). At inference it sees all positives before C. A test checks every toy pair against a brute-force recomputation. Untrained items (691 of 2,418 on the sample) are scored through content + e_UNK.
+- Refactor with a safety net: before moving the MF training loop / checkpoints / top-k into `models/torch_base.py`, I recorded MF losses, weight checksums and recs from commit 809a297, plus a v1 mf.pt fixture (tests/fixtures/mf_v1). All of these still match after the refactor, so MF behaviour and checkpoint keys are unchanged. Added `from_checkpoint=True`, so run_two_tower.py reuses mf.pt without retraining.
+- Smoke run (sample, dev_small, 2 epochs): pipeline and --resume work. The numbers are meaningless at this size (205 users). Real numbers wait for the GPU run of notebooks/05_two_tower.ipynb.

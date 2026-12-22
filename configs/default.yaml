@@ -42,6 +42,8 @@ models:
     id_dropout: 0.3          # try 0.3 and 0.5
     tau: 0.07
     logq: true
+    use_id: true             # ablation switches (05b): item/user ID embeddings
+    use_content: true        # ablation switches (05b): content + category inputs
     lr: 0.001
     weight_decay: 1.0e-5
     epochs: 30

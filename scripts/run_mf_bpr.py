@@ -51,25 +51,36 @@ def make_eval_fn(prep: dict, cfg: dict):
     return eval_fn
 
 
+def load_inputs(interim: str, artifacts: str):
+    """Full-run data (fails clearly on sample-only data), cutoffs, item index, features dir."""
+    inter, items = eda.load_full_outputs(interim)
+    cutoffs = load_cutoffs(f"{artifacts}/cutoffs.json")
+    item_index = load_item_index(f"{artifacts}/features/item_index.json")
+    return inter, items, cutoffs, item_index, f"{artifacts}/features"
+
+
+def validation_prep(inter, items, item_index, cutoffs, cfg) -> dict:
+    (name,) = rp.WINDOWS                                  # validation only
+    return rp.prepare_window(inter, items, item_index, cutoffs, name, cfg)
+
+
+def baseline_results(inter, items, cutoffs, item_index, prep, cfg, feats) -> dict:
+    """Popularity and ContentKNN scored on the same users as the trained model."""
+    return {m: rp.fit_and_score(cls, inter, items, cutoffs, item_index, prep, cfg, feats)
+            for m, cls in {"Popularity": Popularity, "ContentKNN": ContentKNN}.items()}
+
+
 def run(interim: str, artifacts: str, out_csv: str = "reports/val_mf_bpr.csv",
         cfg: dict | None = None, resume: bool = False) -> dict:
     cfg = cfg or load_config()
-    inter, items = eda.load_full_outputs(interim)        # raises on sample-only data
-    cutoffs = load_cutoffs(f"{artifacts}/cutoffs.json")
-    item_index = load_item_index(f"{artifacts}/features/item_index.json")
-    feats = f"{artifacts}/features"
-    (name,) = rp.WINDOWS                                  # validation only
-    prep = rp.prepare_window(inter, items, item_index, cutoffs, name, cfg)
+    inter, items, cutoffs, item_index, feats = load_inputs(interim, artifacts)
+    prep = validation_prep(inter, items, item_index, cutoffs, cfg)
 
     mf = MFBPR().fit(inter, items, cutoffs=cutoffs, window=prep["cut_name"],
                      item_index=item_index, params=cfg["models"]["mf_bpr"], seed=cfg["seed"],
                      eval_fn=make_eval_fn(prep, cfg), ckpt_dir=artifacts, resume=resume)
 
-    results = {}
-    for m, cls in {"Popularity": Popularity, "ContentKNN": ContentKNN}.items():
-        model = cls().fit(inter, items, cutoffs=cutoffs, window=prep["cut_name"],
-                          item_index=item_index, seed=cfg["seed"], features_dir=feats)
-        results[m] = rp.score_window(model, prep, cfg, feats)
+    results = baseline_results(inter, items, cutoffs, item_index, prep, cfg, feats)
     results["MFBPR"] = rp.score_window(mf, prep, cfg, feats)
 
     rb.report(results, [("MFBPR", "ContentKNN"), ("MFBPR", "Popularity")], out_csv)
