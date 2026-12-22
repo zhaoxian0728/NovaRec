@@ -148,3 +148,11 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Pick rule after each stage: keep runs within 95% of the best warm NDCG@10, take the highest cold Recall@100, and switch only if the paired 95% CI is above 0 for cold or all Recall@100 and below 0 for neither. Ties and unclear wins keep the current pick.
 - Outputs: reports/val_tuning.csv (CIs, best_epoch, settings, paired diffs vs Day 5a) and artifacts/results/final.yaml (models.two_tower lr/weight_decay/tau/id_dropout + final.fixed_epochs/t1_checkpoint). fixed_epochs sits outside models.two_tower because the checkpoint settings check compares every key there except epochs/patience.
 - Toy tests: the full search runs, finished runs are skipped on a re-run, the main/mf/ablation files stay unchanged, final.yaml reads back as numbers and the pick's checkpoint loads with it. Real numbers wait for the GPU run (Day 6a cells in notebooks/06_three_windows.ipynb).
+
+
+## Day 6a results: Two-Tower tuning on validation (Colab GPU)
+- 5 new runs. Pick: lr 0.001, weight_decay 1.0, tau 0.05, id_dropout 0.3, best epoch 2 (Day 5a: weight_decay 1e-5, tau 0.07, best epoch 1).
+- Recall@100 all / cold / long-tail / warm: tuned 0.0495 / 0.0096 / 0.0022 / 0.0922; Day 5a 0.0478 / 0.0073 / 0.0012 / 0.0910.
+- Paired diff vs Day 5a, Recall@100: all +0.0017 [+0.0003, +0.0030]; cold +0.0023 [+0.0002, +0.0045]; long-tail +0.0010 [+0.0002, +0.0019]; warm +0.0012 [-0.0013, +0.0038], not significant.
+- Lower learning rates (0.0003, 0.0001) were worse overall. tau 0.1 was no better than Day 5a.
+- Limits: small gains, one seed, and selection used the same validation users. Cold is still below ContentKNN (0.0227).

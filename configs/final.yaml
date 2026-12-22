@@ -1,0 +1,9 @@
+models:
+  two_tower:
+    lr: 0.001
+    weight_decay: 1.0
+    tau: 0.05
+    id_dropout: 0.3
+final:
+  fixed_epochs: 2
+  t1_checkpoint: tuning/lr0.001_wd1_tau0.05/two_tower_T1.pt
