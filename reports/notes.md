@@ -234,3 +234,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - On the real files: 300,656 catalog items, 231,059 known users, T2 = 2023-04-02 00:08:43 UTC (T2 is stored as Unix seconds). /recommend gave exactly the frozen top 10 for 20 of 20 parity users; one request takes about 13 ms (retrieval 5.5, rank 6.5, rerank 1.1).
 - Surprise: the only "liked before T2" list in the bundle (the ContentKNN history) is in data order, not time order, so /history says so. Missing titles are stored as "" (15 items) and missing categories as "" (12,366 items); the API returns null for both.
 - /similar = cosine of item-tower vectors (they have length 1) over the catalog, with the item itself removed. It is model similarity, not text similarity.
+
+## Day 9c: latency benchmark (local CPU, 2026-12-22 18:26 UTC)
+- 1000 random known users (seed 42), k = 10, one request at a time, 50 warm-up requests not counted; 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, 11.7 GB RAM, Windows 11 CoreSingleLanguage (build 10.0.26300), catalog 300,656 items, default threads.
+- Pipeline p50 / p95 ms: retrieval 2.5 / 3.1, rank 1.1 / 1.4, rerank 0.5 / 0.6, total 4.1 / 5.5.
+- API over HTTP (client time): p50 7.5, p95 9.5, p99 10.4, max 68.2 ms; HTTP + JSON overhead p50 3.2 ms. **Criterion 3 PASS** (p95 < 50 ms). Slowest part by p95: overhead.
+- Surprises: the HTTP layer (FastAPI + JSON + access log) costs almost as much as the whole model pipeline. One request had a 64 ms retrieval spike (kept, it sets the max). Day 9b's "about 13 ms" was a single early request; warmed up, the pipeline takes about 4 ms. The bundle was made with xgboost 3.4.1, the laptop has 3.2.0. Not a load test: one user at a time, local machine, no network delay.
