@@ -59,6 +59,22 @@ class ContentKNN(Retriever):
         n = np.linalg.norm(out, axis=1, keepdims=True)
         return np.where(n > 1e-12, out / np.clip(n, 1e-12, None), 0).astype(np.float32)
 
+    def score_items(self, user_ids, recs, chunk_size: int = 4096) -> np.ndarray:
+        """float32 [n_users, k]: cosine of each item in recs with its user's taste vector.
+
+        Same numbers ContentKNN ranks by. NaN for -1 padding or a user with no liked items.
+        """
+        recs = np.asarray(recs, dtype=np.int64)
+        user_ids = list(user_ids)
+        out = np.full(recs.shape, np.nan, dtype=np.float32)
+        for s in range(0, len(user_ids), chunk_size):
+            prof = self._profiles(user_ids[s:s + chunk_size])
+            r = recs[s:s + chunk_size]
+            sc = np.einsum("ud,ukd->uk", prof, self.content[np.clip(r, 0, None)])
+            ok = (r >= 0) & (np.abs(prof).sum(axis=1) > 0)[:, None]
+            out[s:s + len(r)] = np.where(ok, sc, np.nan)
+        return out
+
     def recommend(self, user_ids, k, seen, chunk_size: int = 512):
         """int array [n_users, k] of item indices, best first, seen removed.
 

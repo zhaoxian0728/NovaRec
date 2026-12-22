@@ -40,9 +40,13 @@ def fit_and_score(model_cls, inter, items, cutoffs, item_index, prep, cfg, featu
     return score_window(model, prep, cfg, features_dir)
 
 
-def prepare_window(inter, items, item_index, cutoffs, name, cfg) -> dict:
-    """Everything a window needs that does not depend on the model: users, targets, seen, slices."""
-    cut_name = WINDOWS[name]
+def prepare_window(inter, items, item_index, cutoffs, name, cfg, cut_name=None) -> dict:
+    """Everything a window needs that does not depend on the model: users, targets, seen, slices.
+
+    name: a split.eval_windows key. cut_name: retriever cutoff (default WINDOWS[name]); e.g.
+    name="ranker_A", cut_name="T0" for the ranker's T0 window.
+    """
+    cut_name = cut_name or WINDOWS[name]
     C, lo, hi = split.eval_windows(cutoffs)[name]
     # Targets: positives in [lo, hi) from users with a positive before C, on items with metadata.
     lt = cfg["split"]["longtail_max_train_interactions"]

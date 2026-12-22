@@ -41,7 +41,7 @@ Ranking and re-ranking only **re-order** the Two-Tower's top-100, so Recall@100 
 ## Stage 2: ranker features (all "as of" the window start)
 | Group | Features |
 |---|---|
-| Retrieval | Two-Tower score; rank in the 100; content-kNN cosine; MF score (NaN if cold) |
+| Retrieval | Two-Tower score; rank in the 100; content-kNN cosine |
 | Item | log(1+train positives); positives in last 30 days; item age in days (NaN if cold); `is_cold`; top-level category id |
 | User | history length; days since last event; mean log-popularity of history |
 | User×item | share of history in item's category; cosine of item content with user's last item |
@@ -64,4 +64,4 @@ So the Two-Tower is trained 3×: t<T0, t<T1, t<T2 (same settings).
 `/recommend?user_id=` → user tower → FAISS exact top-(100+m) → drop seen → features + XGBoost re-sort → MMR + rules → top-K with titles. Item tower vectors (cold items included) are computed offline. Latency reported per stage (p50/p95).
 
 ## Artifacts (written under `artifacts/`, synced to Drive)
-`interactions.parquet`, `items.parquet`, `cutoffs.json`, `content.npy`, `item_index.json`, `mf.pt`, `two_tower_T{0,1,2}.pt`, `candidates_{T0,T1,T2}.parquet`, `ranker_{val,test}.json`, `faiss.index`, `results/*.csv`.
+`interactions.parquet`, `items.parquet`, `cutoffs.json`, `content.npy`, `item_index.json`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet` (Day 6), `candidates_T2.parquet` (created on Day 8), `ranker_{val,test}.json`, `faiss.index`, `results/*.csv`.

@@ -156,3 +156,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Paired diff vs Day 5a, Recall@100: all +0.0017 [+0.0003, +0.0030]; cold +0.0023 [+0.0002, +0.0045]; long-tail +0.0010 [+0.0002, +0.0019]; warm +0.0012 [-0.0013, +0.0038], not significant.
 - Lower learning rates (0.0003, 0.0001) were worse overall. tau 0.1 was no better than Day 5a.
 - Limits: small gains, one seed, and selection used the same validation users. Cold is still below ContentKNN (0.0227).
+
+## Day 6b: final Two-Tower copies + candidates (code + toy tests; no real numbers yet)
+- Added `scripts/train_windows.py` (always reads configs/final.yaml). T1 is the Day 6a checkpoint, loaded with a settings + epoch check and copied to artifacts/final/. T0 and T2 train exactly fixed_epochs (2) with no early stopping, each on its own window's features. A finished window is skipped only if its settings and epoch count match; a checkpoint with more epochs is retrained, not resumed.
+- Checked first: split already had the T0 window (`ranker_A` = labels in [T0, T1), catalog first_ts < T1). Small additions: `prepare_window(cut_name=)`, `TwoTower.score_items`, `ContentKNN.score_items`.
+- Candidates T0/T1: top-100, seen items removed, columns user_id/item_id/rank/tt_score/content_cos (float32), no labels, no MF score. T2 candidates are left to Day 8 (`export_candidates` can be reused). T1 Recall@100 must match the 06a table within 0.0001, or the script stops before training T0/T2.
+- Toy tests: no seen items or duplicates, ranks without gaps, cold items present, events at/after the cutoff do not change the weights, protected checkpoints unchanged, same seed gives the same candidates. Real numbers wait for the GPU run (Day 6b cells in notebooks/06_three_windows.ipynb).

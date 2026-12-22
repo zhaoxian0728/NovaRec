@@ -234,6 +234,27 @@ class TwoTower(TorchRetriever):
         return None if n is None else self._user_vecs(np.array([n]))[0].cpu().numpy()
 
     @torch.no_grad()
+    def score_items(self, user_ids, recs, chunk_size: int = 4096) -> np.ndarray:
+        """float32 [n_users, k]: Two-Tower score (dot product) of each item in recs for its user.
+
+        recs: item indices as returned by recommend(); NaN for -1 padding or an unknown user.
+        """
+        recs = np.asarray(recs, dtype=np.int64)
+        user_ids = list(user_ids)
+        out = np.full(recs.shape, np.nan, dtype=np.float32)
+        Z = self._catalog_vecs()
+        for s in range(0, len(user_ids), chunk_size):
+            uidx = np.array([self.user_map.get(u, -1) for u in user_ids[s:s + chunk_size]])
+            r = recs[s:s + chunk_size]
+            col = np.where(r >= 0, self.col_of_item[np.clip(r, 0, None)], -1)
+            ok = (col >= 0) & (uidx >= 0)[:, None]
+            U = self._user_vecs(np.clip(uidx, 0, None))                       # [chunk, dim]
+            V = Z[torch.as_tensor(np.clip(col, 0, None), device=self.device)]  # [chunk, k, dim]
+            sc = (U[:, None, :] * V).sum(-1).cpu().numpy().astype(np.float32)
+            out[s:s + len(r)] = np.where(ok, sc, np.nan)
+        return out
+
+    @torch.no_grad()
     def recommend(self, user_ids, k, seen, chunk_size: int = 512):
         """int array [n_users, k]: exact top-k by dot product over the full eligible catalog,
         seen items removed, chunk x catalog at a time, -1 for users without a positive before C."""
