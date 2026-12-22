@@ -43,5 +43,5 @@ TESTS (toy data, no real files needed)
 - The output indices match item_index.json.
 
 NOTES
-- Do not write the evaluation code here (that is Day 3). If evaluation code already exists, run it and print popularity's numbers per slice (cold / long-tail / warm / no-positive-history). Expect cold recall of about 0: that is the point of this baseline, and it shows why we need content features.
+- Do not write the evaluation code here (that is Day 3). Validation window only (C = T1); never run the test window. Expect cold recall of about 0: that is the point of this baseline, and it shows why we need content features.
 - Do only this task. Keep diffs small. Run pytest and ruff before saying done. Append 3 to 5 lines to reports/notes.md.
