@@ -26,12 +26,13 @@ WINDOWS = {"validation": "T1"}
 SLICE_ORDER = ("all", "cold", "longtail", "warm", "no_positive_history")
 
 
-def run_window(inter, items, cutoffs, item_index, name, cfg, features_dir) -> dict:
+def run_window(inter, items, cutoffs, item_index, name, cfg, features_dir,
+               model_cls=Popularity) -> dict:
     """Fit, recommend, evaluate and compute beyond-accuracy numbers for one window."""
     cut_name = WINDOWS[name]
     C, lo, hi = split.eval_windows(cutoffs)[name]
-    model = Popularity().fit(inter, items, cutoffs=cutoffs, window=cut_name,
-                             item_index=item_index, seed=cfg["seed"])
+    model = model_cls().fit(inter, items, cutoffs=cutoffs, window=cut_name,
+                            item_index=item_index, seed=cfg["seed"], features_dir=features_dir)
 
     # Targets: positives in [lo, hi) from users with a positive before C, on items with metadata.
     lt = cfg["split"]["longtail_max_train_interactions"]
@@ -51,10 +52,10 @@ def run_window(inter, items, cutoffs, item_index, name, cfg, features_dir) -> di
     cold_mask = np.zeros(len(item_index), dtype=bool)
     for i, s in slice_of_item.items():
         cold_mask[i] = s == "cold"
-    extra = beyond_accuracy(recs, cut_name, cold_mask, len(model.ranking),
+    extra = beyond_accuracy(recs, cut_name, cold_mask, model.n_catalog,
                             k=cfg["eval"]["k_rank"], features_dir=features_dir)
     return {"name": name, "cutoff": C, "res": res, "beyond": extra,
-            "n_catalog": len(model.ranking)}
+            "n_catalog": model.n_catalog}
 
 
 def slice_table(res) -> pd.DataFrame:

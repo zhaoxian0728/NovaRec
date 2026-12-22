@@ -47,6 +47,7 @@ class Popularity(Retriever):
         rank = np.lexsort((tiebreak, -score))                       # last key = main key
         self.ranking = idx[rank]                                    # item indices, best first
         self.scores = score[rank]
+        self.n_catalog = len(idx)
         return self
 
     def recommend(self, user_ids, k, seen, chunk_size: int = 2048):

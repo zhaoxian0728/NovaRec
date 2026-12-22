@@ -91,3 +91,8 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - User counts per slice match the split: all 43,584, cold 6,374, long-tail 16,502, warm 26,405, no-positive-history 7,943.
 - Coverage is about 0.0003 (about 100 distinct items out of 296,807), which rounds to 0.0000 in the table. Show more decimals for this metric next time.
 - Surprise: none. These are the expected low numbers for the weakest baseline; later models must beat them.
+
+## Day 3e: ContentKNN + validation baseline script (code + toy tests; no real numbers yet)
+- Implemented `novarec.models.content_knn.ContentKNN`: taste vector = mean of the content vectors of the user's positives before C (de-duplicated per item), L2-normalised; score = cosine against the full eligible catalog (cold items included); seen items removed; users handled in chunks of 512 (argpartition top-k, float32), padded with -1 when there is no positive history or too few unseen items.
+- Added `scripts/run_baselines.py` (validation window, C = T1 only; no test option): Popularity vs ContentKNN with CIs, paired ContentKNN-minus-Popularity differences, top-10 beyond-accuracy (5 decimals), table saved to `reports/val_baselines.csv`. Reuses `run_popularity.run_window` (now takes `model_cls`).
+- The real run needs the full data (Colab): `python scripts/run_baselines.py`. Checks it prints: Popularity cold R@100 = 0, Popularity overall R@100 = 0.0279, ContentKNN cold R@100 > 0 (exits with an error if 0). Not run locally, so no real numbers yet.
