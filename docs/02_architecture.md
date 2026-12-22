@@ -42,7 +42,7 @@ Ranking and re-ranking only **re-order** the Two-Tower's top-100, so Recall@100 
 | Group | Features |
 |---|---|
 | Retrieval | Two-Tower score; rank in the 100; content-kNN cosine |
-| Item | log(1+train positives); positives in last 30 days; item age in days (NaN if cold); `is_cold`; top-level category id |
+| Item | log(1+train positives); positives in last 30 days; item age in days (NaN if cold); `is_cold`; category id of the first level below the root "Sports & Outdoors" (fixed sorted name list, same in every window) |
 | User | history length; days since last event; mean log-popularity of history |
 | User×item | share of history in item's category; cosine of item content with user's last item |
 
