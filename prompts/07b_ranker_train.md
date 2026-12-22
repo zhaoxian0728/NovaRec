@@ -35,6 +35,7 @@ VALIDATION (window T1)
 - Say in plain words whether criterion 4 of docs/01 holds on validation: overall NDCG@10 improves (paired CI above 0) and cold NDCG@10 does not clearly drop.
 - Print a warning if cold NDCG@10 clearly drops, or if tt_score and rank together give more than 80% of total gain.
 - VALIDATION ONLY. Never read labels or metrics from the test window; no option for it.
+- Print the category check on the full data: the detected root name, how many items start with it, how many have no categories, how many are missing the root, and the number of second-level names. In the sample this was 2,641 of 2,675 with the root, 32 with no categories, 2 missing the root, and 20 second-level names.
 
 OUTPUT
 - reports/val_ranker.csv, reports/ranker_importance.csv and a bar chart reports/figures/ranker_importance.png (gain per feature).
