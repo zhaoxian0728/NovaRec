@@ -52,6 +52,32 @@ def pretty(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def report(results: dict, pairs, out_csv: str) -> pd.DataFrame:
+    """Print the table (mean [95% CI]), paired differences A minus B for each (A, B) in pairs,
+    and top-10 beyond-accuracy numbers; save the numeric table to out_csv and return it."""
+    table = results_table(results)
+    first = next(iter(results.values()))
+    print(f"\n=== Validation window (C = {eda.to_date(first['cutoff'])}), mean [95% CI] ===")
+    print(pretty(table).to_string(index=False))
+
+    for a, b in pairs:
+        diff = compare(results[a]["res"], results[b]["res"])
+        print(f"\n=== Paired difference, {a} minus {b} (mean_diff [95% CI]) ===")
+        d = diff[["slice", "metric", "n_users"]].copy()
+        d["diff"] = [f"{m:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+                     for m, lo, hi in zip(diff["mean_diff"], diff["ci_lo"], diff["ci_hi"])]
+        print(d.to_string(index=False))
+
+    print("\n=== Top-10 beyond accuracy ===")
+    print(pd.DataFrame({m: r["beyond"] for m, r in results.items()}).T
+          .to_string(float_format=lambda x: f"{x:.5f}"))
+
+    Path(out_csv).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out_csv, index=False)
+    print(f"\nSaved {out_csv}")
+    return table
+
+
 def run(interim: str, artifacts: str, out_csv: str = "reports/val_baselines.csv",
         cfg: dict | None = None, expect_pop_r100: float | None = 0.0279) -> dict:
     cfg = cfg or load_config()
@@ -63,25 +89,7 @@ def run(interim: str, artifacts: str, out_csv: str = "reports/val_baselines.csv"
     results = {m: rp.run_window(inter, items, cutoffs, item_index, name, cfg, feats, cls)
                for m, cls in MODELS.items()}
 
-    table = results_table(results)
-    print(f"\n=== Validation window (C = {eda.to_date(results['Popularity']['cutoff'])}), "
-          f"mean [95% CI] ===")
-    print(pretty(table).to_string(index=False))
-
-    diff = compare(results["ContentKNN"]["res"], results["Popularity"]["res"])
-    print("\n=== Paired difference, ContentKNN minus Popularity (mean_diff [95% CI]) ===")
-    d = diff[["slice", "metric", "n_users"]].copy()
-    d["diff"] = [f"{a:+.4f} [{lo:+.4f}, {hi:+.4f}]"
-                 for a, lo, hi in zip(diff["mean_diff"], diff["ci_lo"], diff["ci_hi"])]
-    print(d.to_string(index=False))
-
-    print("\n=== Top-10 beyond accuracy ===")
-    print(pd.DataFrame({m: r["beyond"] for m, r in results.items()}).T
-          .to_string(float_format=lambda x: f"{x:.5f}"))
-
-    Path(out_csv).parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out_csv, index=False)                    # saved before the checks
-    print(f"\nSaved {out_csv}")
+    table = report(results, [("ContentKNN", "Popularity")], out_csv)   # saved before the checks
 
     def val(model, s):
         return table[(table["model"] == model) & (table["slice"] == s)]["Recall@100"].iloc[0]

@@ -29,32 +29,39 @@ SLICE_ORDER = ("all", "cold", "longtail", "warm", "no_positive_history")
 def run_window(inter, items, cutoffs, item_index, name, cfg, features_dir,
                model_cls=Popularity) -> dict:
     """Fit, recommend, evaluate and compute beyond-accuracy numbers for one window."""
+    prep = prepare_window(inter, items, item_index, cutoffs, name, cfg)
+    model = model_cls().fit(inter, items, cutoffs=cutoffs, window=prep["cut_name"],
+                            item_index=item_index, seed=cfg["seed"], features_dir=features_dir)
+    return score_window(model, prep, cfg, features_dir)
+
+
+def prepare_window(inter, items, item_index, cutoffs, name, cfg) -> dict:
+    """Everything a window needs that does not depend on the model: users, targets, seen, slices."""
     cut_name = WINDOWS[name]
     C, lo, hi = split.eval_windows(cutoffs)[name]
-    model = model_cls().fit(inter, items, cutoffs=cutoffs, window=cut_name,
-                            item_index=item_index, seed=cfg["seed"], features_dir=features_dir)
-
     # Targets: positives in [lo, hi) from users with a positive before C, on items with metadata.
     lt = cfg["split"]["longtail_max_train_interactions"]
     tg, _ = split.eval_targets(inter, items, C, lo, hi, lt)
     tg = tg.assign(idx=tg["item_id"].map(item_index))
     by_user = tg.groupby("user_id")["idx"].agg(set)
-    user_ids = list(by_user.index)
-    targets = list(by_user.to_numpy())
-
-    seen = split.seen_items(inter, C)
-    recs = model.recommend(user_ids, cfg["eval"]["k_retrieval"], seen)
-
     sl = split.item_slices(items, inter, C, lt)
     slice_of_item = {item_index[i]: s for i, s in sl.items() if i in item_index}
-    res = evaluate(recs, targets, slice_of_item, cfg, user_ids=user_ids)
-
     cold_mask = np.zeros(len(item_index), dtype=bool)
     for i, s in slice_of_item.items():
         cold_mask[i] = s == "cold"
-    extra = beyond_accuracy(recs, cut_name, cold_mask, model.n_catalog,
+    return {"name": name, "cut_name": cut_name, "cutoff": C,
+            "user_ids": list(by_user.index), "targets": list(by_user.to_numpy()),
+            "seen": split.seen_items(inter, C), "slice_of_item": slice_of_item,
+            "cold_mask": cold_mask}
+
+
+def score_window(model, prep, cfg, features_dir) -> dict:
+    """Recommend for the window's users, evaluate, and compute beyond-accuracy numbers."""
+    recs = model.recommend(prep["user_ids"], cfg["eval"]["k_retrieval"], prep["seen"])
+    res = evaluate(recs, prep["targets"], prep["slice_of_item"], cfg, user_ids=prep["user_ids"])
+    extra = beyond_accuracy(recs, prep["cut_name"], prep["cold_mask"], model.n_catalog,
                             k=cfg["eval"]["k_rank"], features_dir=features_dir)
-    return {"name": name, "cutoff": C, "res": res, "beyond": extra,
+    return {"name": prep["name"], "cutoff": prep["cutoff"], "res": res, "beyond": extra,
             "n_catalog": model.n_catalog}
 
 
