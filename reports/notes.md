@@ -135,3 +135,16 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Choice: id_only uses id_dropout 0 (dropout needs content to fall back on), so it differs from the hybrid in 2 settings. id_dropout is unused in content_only (it has no IDs).
 - Resumable: a variant is skipped when its last checkpoint says training ended and its best file is whole. Damaged files trigger a clean retrain. `--variants` runs a subset (the reference is always loaded for the paired differences).
 - Writes reports/val_ablation.csv (with best_epoch) and reports/figures/val_ablation.png. Toy tests check that the main and mf checkpoints are never overwritten, that finished variants are skipped on a re-run, and that nothing is written for the test window. Real numbers wait for the GPU run (Day 5b cells in notebooks/05_two_tower.ipynb).
+
+## Day 5b: Two-Tower ablation on validation (Colab GPU)
+- Recall@100 all / cold / long-tail / warm: id_only 0.0269 / 0 / 0 / 0.0512; content_only 0.0435 / 0.0096 / 0.0062 / 0.0785; hybrid p0.3 0.0478 / 0.0073 / 0.0012 / 0.0910; hybrid p0.5 0.0459 / 0.0066 / 0.0013 / 0.0872; hybrid no-logQ 0.0109 / 0.0134 / 0.0118 / 0.0106.
+- Content gives the cold signal and also lifts warm. IDs add warm accuracy. Hybrid p0.3 is best overall; p0.5 is slightly worse overall and no better on cold.
+- Without logQ, warm collapses (-0.080) while cold (+0.006) and long-tail (+0.011) improve: a warm-vs-cold trade-off.
+- Best epochs: id_only 1, content_only 8, hybrid p0.3 1, hybrid p0.5 1, hybrid no-logQ 2. Cold Recall@10 is 0.002 or lower in every variant.
+- One seed only. Next: Day 6a tunes learning rate, weight decay and temperature on validation.
+
+## Day 6a: Two-Tower tuning (code + toy tests; no real numbers yet)
+- Added `scripts/tune_two_tower.py`: 5 new trainings, one setting at a time (lr 0.0003 / 0.0001, then weight_decay 1.0, then tau 0.05 / 0.1), each in `artifacts/tuning/{run}/`. The run name holds lr/wd/tau. The reference is the Day 5a `two_tower_T1.pt`, loaded read-only, and it must reproduce Recall@100 0.0478 / 0.0073 / 0.0012 / 0.0910 before any training starts.
+- Pick rule after each stage: keep runs within 95% of the best warm NDCG@10, take the highest cold Recall@100, and switch only if the paired 95% CI is above 0 for cold or all Recall@100 and below 0 for neither. Ties and unclear wins keep the current pick.
+- Outputs: reports/val_tuning.csv (CIs, best_epoch, settings, paired diffs vs Day 5a) and artifacts/results/final.yaml (models.two_tower lr/weight_decay/tau/id_dropout + final.fixed_epochs/t1_checkpoint). fixed_epochs sits outside models.two_tower because the checkpoint settings check compares every key there except epochs/patience.
+- Toy tests: the full search runs, finished runs are skipped on a re-run, the main/mf/ablation files stay unchanged, final.yaml reads back as numbers and the pick's checkpoint loads with it. Real numbers wait for the GPU run (Day 6a cells in notebooks/06_three_windows.ipynb).
