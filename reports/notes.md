@@ -182,3 +182,12 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Checked against xgboost 3.2.0: qid must be a sorted integer (users get codes in sorted user_id order); early stopping/metric are constructor args; importance uses `total_gain` (the 80% rule), not xgboost's default average gain.
 - Users without T1 candidates are padded with -1 so all 43,584 are scored, as on Day 6a. Hold-out NDCG@10 is measured inside the 100 candidates only, so it is not comparable to full-catalog numbers.
 - Safety stops: T0 kept-user count must be 2,839 of 35,945; feature table check (any feature 100% missing or no cold row stops); stage A must match val_tuning.csv within 1e-4; A and B must hold the same items. Real numbers wait for the Colab CPU run (notebooks/07_ranker.ipynb).
+
+## Day 7b results: XGBoost ranker on validation (Colab CPU)
+- Trained on 2,839 of 35,945 T0 users (the ones with a correct item in their top 100): 2,555 for training, 284 held out for early stopping. Best iteration 49 (50 trees). All sanity checks PASS.
+- NDCG@10 Two-Tower order -> ranker: all 0.0064 -> 0.0073; cold 0.0001 -> 0.0026; long-tail 0.0000 -> 0.0000; warm 0.0119 -> 0.0128.
+- Paired diff, NDCG@10: all +0.0008 [+0.0005, +0.0012]; cold +0.0025 [+0.0017, +0.0034]; warm +0.0009 [+0.0003, +0.0016]. Long-tail and no-positive-history: no clear change.
+- Recall@10 all 0.0108 -> 0.0123 (+0.0016 [+0.0008, +0.0023]). Recall@100 is unchanged by construction. Criterion 4 holds on validation.
+- Top-10: diversity 0.543 -> 0.562, cold share 0.0006 -> 0.0156, coverage 0.022 -> 0.029.
+- Top features by total gain: rank 20%, item_pos_30d 14%, item_age_days 12%, tt_score 10%.
+- Limit: a cold item is in the catalog only if it got a review during the scoring window. The ranker may partly learn "new item = likely positive", so the cold gain may be smaller in a real shop. One seed only.
