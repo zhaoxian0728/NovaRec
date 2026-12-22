@@ -222,3 +222,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Limits: one seed; MF+BPR was never tuned; the ranker's cold gain comes from about 10 users, and cold items are in the catalog only if they got a review in the test period.
 - Problem: two model files on Drive were empty or missing before the test. They were restored from their _last.pt copies (weights checked as identical) before any test score was seen.
 - Nothing is tuned after this point.
+
+## Day 9a: serving export, FAISS index, live pipeline (code + toy tests; no real numbers yet)
+- Added `scripts/export_serving.py` (Colab: writes only artifacts/serving/ + serving_bundle.zip, prints counts only), `serve/index.py` (exact IndexFlatIP), `serve/pipeline.py` (`Pipeline(serving_dir).recommend(user_id, k)`: FAISS top 100 unseen -> 13 features by numpy lookups -> XGBoost -> `mmr_batch`; no torch) and `scripts/check_serving.py` (200 parity users, PASS at >= 198 exact top-10 matches). Notebook: notebooks/09_export_serving.ipynb.
+- Checked: a plain xgboost Booster uses ALL saved trees (best + up to 30 extra); `XGBRanker.predict` uses the best iteration, so serving passes `iteration_range=(0, best+1)` (test shows the trap is real). The FAISS index holds the eligible test catalog only (must be 300,656 items, else STOP). The ranker's cat_share uses full-path leaf codes, while the rules use the bare categories.npz leaf ids. tt_score/rank/content_cos come from the candidate export, not from build_ranker_table.
+- Item and user feature columns are made by build_ranker_table itself during the export. On the Day 8b toy world the real export reproduced 34 of 34 frozen stage C lists exactly, the live features matched (largest diff 1.2e-7) and artifacts/test/ + artifacts/final/ stayed byte-identical.
+- Real export, parity count and bundle size wait for the Colab run (GPU runtime, as on Day 8).
