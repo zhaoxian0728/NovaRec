@@ -211,3 +211,14 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Every saved piece is reused only if its fingerprint matches (git commit + final.yaml + settings + input files). --rehearse/--prepare refuse if src/, scripts/ or configs/ have uncommitted changes, and --prepare refuses after the test has been scored.
 - Checked: a user whose only earlier likes are on items without metadata is still an evaluation user, but has no Two-Tower/MF/ContentKNN history, so they get a row of -1 (no fallback list). Small default-preserving parameters were added to run_ranker.py (label window, as-of time, criterion-4 wording) so the ranker code is reused, not copied.
 - Toy tests (CPU): full flow, every refusal, no metric names or decimals in the --prepare output, events at/after T2 change no test model or list, protected files byte-identical, MF resume gives identical weights, PASS/FAIL of each criterion. Real numbers wait for notebooks/08_final_test.ipynb on Colab.
+
+## Day 8b: TEST results (scored once, 2026-12-22 UTC)
+- Lists prepared and scored at commit 3fbfd068f215. Rehearsal on validation reproduced all known numbers. Users: all 10,174, cold 1,625, long-tail 3,719, warm 6,186.
+- Recall@100 all / cold / long-tail / warm: Popularity 0.0204 / 0.0000 / 0.0000 / 0.0379; ContentKNN 0.0185 / 0.0294 / 0.0225 / 0.0136; MFBPR 0.0163 / 0.0000 / 0.0016 / 0.0302; TwoTower 0.0546 / 0.0094 / 0.0036 / 0.1021.
+- NDCG@10 all: A Two-Tower 0.0066, B ranker 0.0082, C MMR 0.0082 (final system), D rules 0.0080.
+- B minus A, NDCG@10: all +0.0016 [+0.0005, +0.0025]; cold +0.0052 [+0.0024, +0.0085]; warm +0.0012 [-0.0004, +0.0028], not significant.
+- C minus B: NDCG@10 -0.0000 [-0.0003, +0.0003]; diversity +0.0542 [+0.0531, +0.0553].
+- Criterion 1 FAIL: Two-Tower minus ContentKNN on cold Recall@100 is -0.0200 [-0.0276, -0.0129]. Criteria 2, 4 and 5 PASS. Criterion 3 (latency) is checked on Day 9.
+- Limits: one seed; MF+BPR was never tuned; the ranker's cold gain comes from about 10 users, and cold items are in the catalog only if they got a review in the test period.
+- Problem: two model files on Drive were empty or missing before the test. They were restored from their _last.pt copies (weights checked as identical) before any test score was seen.
+- Nothing is tuned after this point.
