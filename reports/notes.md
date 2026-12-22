@@ -129,3 +129,9 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Paired: TwoTower beats MFBPR in every slice, and beats ContentKNN on all and warm; it is BELOW ContentKNN on cold, long-tail and no-positive-history (cold -0.0154).
 - Cold Recall@10 = 0 and top-10 cold share 0.0002: cold items only appear deep in the top-100. Top-10 diversity 0.551, coverage 0.011.
 - Next: Day 5b ablation (ID-only / content-only / hybrid, p=0.3 vs 0.5); Day 6 tune id_dropout, lr, weight decay.
+
+## Day 5b: Two-Tower ablation (code + toy tests; no real numbers yet)
+- Added `scripts/run_ablation.py`: id_only, content_only, hybrid_p05, hybrid_nologq train into `artifacts/ablation/{variant}/`; hybrid_p03 (the reference) is the Day 5a `two_tower_T1.pt`, loaded read-only. All variants share the seed, the config and the early-stopping subset.
+- Choice: id_only uses id_dropout 0 (dropout needs content to fall back on), so it differs from the hybrid in 2 settings. id_dropout is unused in content_only (it has no IDs).
+- Resumable: a variant is skipped when its last checkpoint says training ended and its best file is whole. Damaged files trigger a clean retrain. `--variants` runs a subset (the reference is always loaded for the paired differences).
+- Writes reports/val_ablation.csv (with best_epoch) and reports/figures/val_ablation.png. Toy tests check that the main and mf checkpoints are never overwritten, that finished variants are skipped on a re-run, and that nothing is written for the test window. Real numbers wait for the GPU run (Day 5b cells in notebooks/05_two_tower.ipynb).

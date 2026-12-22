@@ -52,9 +52,10 @@ def pretty(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def report(results: dict, pairs, out_csv: str) -> pd.DataFrame:
-    """Print the table (mean [95% CI]), paired differences A minus B for each (A, B) in pairs,
-    and top-10 beyond-accuracy numbers; save the numeric table to out_csv and return it."""
+def report(results: dict, pairs, out_csv: str, diff_metrics=None) -> pd.DataFrame:
+    """Print the table (mean [95% CI]), paired differences A minus B for each (A, B) in pairs
+    (only diff_metrics if given), and top-10 beyond-accuracy numbers; save the numeric table to
+    out_csv and return it."""
     table = results_table(results)
     first = next(iter(results.values()))
     print(f"\n=== Validation window (C = {eda.to_date(first['cutoff'])}), mean [95% CI] ===")
@@ -62,6 +63,8 @@ def report(results: dict, pairs, out_csv: str) -> pd.DataFrame:
 
     for a, b in pairs:
         diff = compare(results[a]["res"], results[b]["res"])
+        if diff_metrics:
+            diff = diff[diff["metric"].isin(diff_metrics)]
         print(f"\n=== Paired difference, {a} minus {b} (mean_diff [95% CI]) ===")
         d = diff[["slice", "metric", "n_users"]].copy()
         d["diff"] = [f"{m:+.4f} [{lo:+.4f}, {hi:+.4f}]"
