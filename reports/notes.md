@@ -162,6 +162,16 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Checked first: split already had the T0 window (`ranker_A` = labels in [T0, T1), catalog first_ts < T1). Small additions: `prepare_window(cut_name=)`, `TwoTower.score_items`, `ContentKNN.score_items`.
 - Candidates T0/T1: top-100, seen items removed, columns user_id/item_id/rank/tt_score/content_cos (float32), no labels, no MF score. T2 candidates are left to Day 8 (`export_candidates` can be reused). T1 Recall@100 must match the 06a table within 0.0001, or the script stops before training T0/T2.
 - Toy tests: no seen items or duplicates, ranks without gaps, cold items present, events at/after the cutoff do not change the weights, protected checkpoints unchanged, same seed gives the same candidates. Real numbers wait for the GPU run (Day 6b cells in notebooks/06_three_windows.ipynb).
+
+## Day 6b results: final Two-Tower copies and candidates (Colab GPU)
+- T1 is the tuned Day 6a model. Its Recall@100 matches the tuning table exactly (PASS, diff 0). T0 and T2 were trained for 2 fixed epochs with no early stopping.
+- Recall@100 all / cold / long-tail / warm: T0 0.0524 / 0.0101 / 0.0018 / 0.0987; T1 0.0495 / 0.0096 / 0.0022 / 0.0922. T2 was trained only (1,014,382 pairs) and not evaluated, because its labels are the test window.
+- Candidates (top 100 per user): T0 has 35,945 users and 3,594,500 rows; T1 has 43,584 users and 4,358,400 rows. No user was left without candidates.
+- Users with at least one correct item in their top 100: T0 2,839 (7.9%), T1 3,371 (7.7%). Only these T0 users can teach the ranker anything.
+- Cold correct items in the candidates: 57 (T0) and 78 (T1). This is very few, so the ranker is unlikely to learn much about cold items.
+- Problem: the best T1 checkpoint was missing on Drive after Day 6a, probably because the upload had not finished. It was rebuilt from the best weights saved in the _last.pt file. Every notebook now ends with a Drive flush.
+- Plan change: MF+BPR was not tuned on Day 6, although the Day 4 note said it would be. Report it as untuned.
+
 ## Day 7a: ranker feature builder (code + toy tests; no real numbers yet)
 - `build_ranker_table` in ranking/features.py: 13 float32 features (`FEATURE_COLS`, reused by 07b) + optional `y`. Events with ts >= as_of are dropped on its first line; a cold item shows only is_cold (age is NaN). Times are unix seconds, not ms.
 - Checked: categories.npz `top` = level 0 (almost always "Sports & Outdoors") and ids change per window, so the builder makes its own ids from category names. Sample: 2,641/2,675 meta items start with the root, 32 empty, 2 paths lack the root (handled: root stripped, then first name). 20 level-2 names.
