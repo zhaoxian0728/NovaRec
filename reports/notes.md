@@ -96,3 +96,10 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Implemented `novarec.models.content_knn.ContentKNN`: taste vector = mean of the content vectors of the user's positives before C (de-duplicated per item), L2-normalised; score = cosine against the full eligible catalog (cold items included); seen items removed; users handled in chunks of 512 (argpartition top-k, float32), padded with -1 when there is no positive history or too few unseen items.
 - Added `scripts/run_baselines.py` (validation window, C = T1 only; no test option): Popularity vs ContentKNN with CIs, paired ContentKNN-minus-Popularity differences, top-10 beyond-accuracy (5 decimals), table saved to `reports/val_baselines.csv`. Reuses `run_popularity.run_window` (now takes `model_cls`).
 - The real run needs the full data (Colab): `python scripts/run_baselines.py`. Checks it prints: Popularity cold R@100 = 0, Popularity overall R@100 = 0.0279, ContentKNN cold R@100 > 0 (exits with an error if 0). Not run locally, so no real numbers yet.
+
+## Day 3f: Baselines on validation (C = T1, full data)
+- Run on Colab with scripts/run_baselines.py; test window not run. All sanity checks PASS.
+- Recall@100 all / cold / long-tail / warm: Popularity 0.0279 / 0.0000 / 0.0000 / 0.0530; ContentKNN 0.0146 / 0.0227 / 0.0141 / 0.0118.
+- Paired diff (ContentKNN minus Popularity) is significant in every slice: positive on cold and long-tail, negative on warm and all.
+- Top-10: diversity 0.73 (Popularity) vs 0.16 (ContentKNN); cold share 0 vs 0.048; coverage 0.00004 vs 0.46446.
+- Takeaway: content-only recovers cold items but is weak on warm; later models must keep the cold gain and beat Popularity on warm.

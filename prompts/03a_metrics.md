@@ -27,6 +27,7 @@ VECTORISED FUNCTIONS
 - Use array operations, not Python loops over the catalog. For example, turn the relevant sets into one sorted array of keys (user_row * n_items + item) and test the recommendations against it with np.isin; mask padding (-1) and duplicate entries. A loop over users only to build the keys is fine.
 - Returning per-user scores is required, because the bootstrap resamples users.
 - Add a small helper that averages scores with np.nanmean and also returns how many users were counted (non-NaN).
+- Use int64 for the keys (user_row * n_items + item), because the values go above 2 billion and overflow int32.
 
 DOCSTRING
 In the ndcg docstring, explain NDCG in 5 plain lines with a worked example: one relevant item at rank 3 gives DCG = 1/log2(4) = 0.5, IDCG = 1, so NDCG = 0.5.

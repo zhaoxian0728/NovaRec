@@ -21,6 +21,7 @@ Every model is scored by `evaluate.evaluate`. Ranking is over the FULL eligible 
 - bootstrap_ci(per_user_scores, n, level, seed): resample USERS with replacement, 1,000 times. Ignore NaN users. Each resample gives a mean; the CI is the 2.5th and 97.5th percentiles for level 0.95. Return (mean, lo, hi). n, level and seed come from the config (eval.bootstrap_samples, eval.ci_level, seed).
 - paired_bootstrap_diff(scores_a, scores_b, ...): both arrays are over the SAME users in the same order. Draw ONE set of resampled user indices per resample and use it for both models. Skip users that are NaN in either array. Return (mean_diff, lo, hi) for A minus B, with the CI taken on the per-resample differences. Seeded.
 - Vectorised (resample index matrix), not a Python loop over 1,000 resamples with per-user loops.
+- Resample in chunks of about 100 draws so memory stays small.
 
 2) evaluate.py
 - evaluate(recs, targets, slice_of_item, cfg) where:
@@ -42,6 +43,7 @@ Every model is scored by `evaluate.evaluate`. Ranking is over the FULL eligible 
 - Cold share in the top-10 = share of recommended items that are cold at C.
 - Catalog coverage = number of distinct items recommended across all users divided by the catalog size.
 - Skip -1 padding everywhere. A user with fewer than 2 valid items gets NaN for diversity (skipped).
+- Print coverage with at least 5 decimals.
 
 SANITY GUARD
 Popularity's cold recall should be about 0. If a test or run with Popularity shows cold recall clearly above 0, the slice logic is wrong: stop and tell me.
