@@ -122,3 +122,10 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - History rule: each training pair sees only that user's positives with ts strictly before the pair (never its own item, not same-timestamp items). At inference it sees all positives before C. A test checks every toy pair against a brute-force recomputation. Untrained items (691 of 2,418 on the sample) are scored through content + e_UNK.
 - Refactor with a safety net: before moving the MF training loop / checkpoints / top-k into `models/torch_base.py`, I recorded MF losses, weight checksums and recs from commit 809a297, plus a v1 mf.pt fixture (tests/fixtures/mf_v1). All of these still match after the refactor, so MF behaviour and checkpoint keys are unchanged. Added `from_checkpoint=True`, so run_two_tower.py reuses mf.pt without retraining.
 - Smoke run (sample, dev_small, 2 epochs): pipeline and --resume work. The numbers are meaningless at this size (205 users). Real numbers wait for the GPU run of notebooks/05_two_tower.ipynb.
+
+## Day 5a: Hybrid Two-Tower on validation (Colab GPU)
+- Best epoch 1 of 4 (early stop); overfits after epoch 1. 53,806 of 296,807 catalog items untrained (e_UNK + content).
+- Recall@100 all / cold / long-tail / warm: TwoTower 0.0478 / 0.0073 / 0.0012 / 0.0910; Popularity 0.0279 / 0 / 0 / 0.0530; ContentKNN 0.0146 / 0.0227 / 0.0141 / 0.0118; MFBPR 0.0169 / 0 / 0.0002 / 0.0326.
+- Paired: TwoTower beats MFBPR in every slice, and beats ContentKNN on all and warm; it is BELOW ContentKNN on cold, long-tail and no-positive-history (cold -0.0154).
+- Cold Recall@10 = 0 and top-10 cold share 0.0002: cold items only appear deep in the top-100. Top-10 diversity 0.551, coverage 0.011.
+- Next: Day 5b ablation (ID-only / content-only / hybrid, p=0.3 vs 0.5); Day 6 tune id_dropout, lr, weight decay.
