@@ -44,6 +44,7 @@ EXPECTED_T0 = (2839, 35945)      # (users kept, T0 users) from the Day 6b candid
 SANITY_TOL = 1e-4                # stage A may differ from the 06a table by at most this
 GAIN_WARN = 0.80                 # tt_score + rank above this share of total gain -> warning
 STAGE_A, STAGE_B = "A_two_tower", "B_ranker"
+WINDOW_CUT = {"ranker_A": "T0", "ranker_B": "T1"}   # ranker label window -> its feature cutoff
 
 
 # ---------------------------------------------------------------------- inputs
@@ -116,15 +117,17 @@ def check_features(table: pd.DataFrame, name: str) -> None:
 
 # ---------------------------------------------------------------------- tables
 def training_table(inter, items, cands, cutoffs, item_index, content, cfg,
-                   expect_t0=EXPECTED_T0) -> pd.DataFrame:
-    """T0 table (features as of T0, y from [T0, T1)) for users with >= 1 positive candidate."""
-    C, lo, hi = split.eval_windows(cutoffs)["ranker_A"]
+                   expect_t0=EXPECTED_T0, window: str = "ranker_A") -> pd.DataFrame:
+    """Ranker training table for users with >= 1 positive candidate. Default window ranker_A:
+    features as of T0, y from [T0, T1). Day 8 passes ranker_B (as of T1, y from [T1, T2))."""
+    C, lo, hi = split.eval_windows(cutoffs)[window]
     tg, _ = split.eval_targets(inter, items, C, lo, hi, cfg["split"]["longtail_max_train_interactions"])
     labels = tg[["user_id", "item_id"]].drop_duplicates()
     hit = cands[["user_id", "item_id"]].merge(labels, on=["user_id", "item_id"])
     kept = np.sort(hit["user_id"].unique())
     total, in_file = tg["user_id"].nunique(), cands["user_id"].nunique()
-    print(f"\nT0 users kept (>= 1 positive among their candidates): {len(kept):,} of {total:,}; "
+    print(f"\n{WINDOW_CUT[window]} users kept (>= 1 positive among their candidates): "
+          f"{len(kept):,} of {total:,}; "
           f"dropped {total - len(kept):,}." + (f" ({in_file:,} users in the candidate file.)"
                                                 if in_file != total else ""))
     if expect_t0 is not None and (len(kept), total) != tuple(expect_t0):
@@ -139,9 +142,11 @@ def training_table(inter, items, cands, cutoffs, item_index, content, cfg,
                               item_index=item_index)
 
 
-def validation_table(inter, items, cands, cutoffs, item_index, content) -> pd.DataFrame:
-    """T1 table: features as of T1, no labels."""
-    return build_ranker_table(cands, inter, items, as_of=cutoffs["T1"], content=content,
+def validation_table(inter, items, cands, cutoffs, item_index, content,
+                     as_of: float | None = None) -> pd.DataFrame:
+    """Scoring table, no labels. Features as of T1 (default) or `as_of` (Day 8: T2)."""
+    as_of = cutoffs["T1"] if as_of is None else as_of
+    return build_ranker_table(cands, inter, items, as_of=as_of, content=content,
                               item_index=item_index)
 
 
@@ -149,7 +154,7 @@ def to_recs(ranked: pd.DataFrame, rank_col: str, user_ids, item_index, width: in
     """[n_users, width] item indices in `rank_col` order; users without candidates = all -1."""
     row = pd.Index(user_ids).get_indexer(ranked["user_id"])
     if (row < 0).any():
-        raise SystemExit("STOP: the T1 candidate file has users that are not validation users.")
+        raise SystemExit("STOP: the candidate file has users that are not evaluation users.")
     col = ranked[rank_col].to_numpy() - 1
     width = max(width, int(col.max()) + 1 if len(col) else 0)
     recs = np.full((len(user_ids), width), -1, dtype=np.int64)
@@ -191,12 +196,12 @@ def check_same_items(rec_a, rec_b, res_a, res_b, k_ret: int, names=("A", "B")) -
         raise SystemExit("STOP: re-ranking changed the candidate sets.")
 
 
-def criterion_4(diff: pd.DataFrame, k: int) -> dict:
+def criterion_4(diff: pd.DataFrame, k: int, where: str = "validation") -> dict:
     d = diff[diff["metric"] == f"NDCG@{k}"].set_index("slice")
     up = bool(d.loc["all", "ci_lo"] > 0)
     cold_drop = bool(d.loc["cold", "ci_hi"] < 0)
     holds = up and not cold_drop
-    print(f"\nCriterion 4 (docs/01) on validation: overall NDCG@{k} paired CI "
+    print(f"\nCriterion 4 (docs/01) on {where}: overall NDCG@{k} paired CI "
           f"[{d.loc['all', 'ci_lo']:+.4f}, {d.loc['all', 'ci_hi']:+.4f}] is "
           f"{'above 0' if up else 'NOT above 0'}; cold NDCG@{k} paired CI "
           f"[{d.loc['cold', 'ci_lo']:+.4f}, {d.loc['cold', 'ci_hi']:+.4f}] "
