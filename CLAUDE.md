@@ -7,7 +7,6 @@ New to recommender systems. When you add or explain anything, use plain words, d
 
 ## Layout
 `src/novarec/{data,models,ranking,rerank,eval,serve,utils}`, `configs/*.yaml`, `tests/`, `notebooks/` (Colab/Kaggle GPU runs), `prompts/` (task prompts), `data/` & `artifacts/` (git-ignored).
-Stubs raise `NotImplementedError("Day N")`; implement the one the current prompt names. Tests for unimplemented stubs auto-skip.
 
 ## Definitions (follow exactly)
 - **Cold item at cutoff C:** its GLOBAL `first_ts` (column in `items.parquet`) is >= C. Never infer cold from the windowed or subsampled interactions.
@@ -32,7 +31,7 @@ Stubs raise `NotImplementedError("Day N")`; implement the one the current prompt
 Local VS Code (CPU): code, tests, small samples (`configs/dev_small.yaml`), MMR, FAISS, FastAPI. Colab/Kaggle: full ETL, MF+BPR and Two-Tower training (GPU), big ranker tables. The full data lives on Google Drive; the laptop has only `data/interim/sample/`. Notebooks must read only the full outputs and fail with a clear message if only `sample/` exists. Code must be **resumable** (checkpoint each epoch) and write artifacts to `artifacts/` (a Drive symlink on Colab). Each prompt states which.
 
 ## Commands
-`pip install -r requirements.txt && pip install -e .` · `pytest` · `ruff check src tests` · `uvicorn novarec.serve.api:app --reload`
+`pip install -r requirements.txt && pip install -e .` · `pytest` · `ruff check src tests scripts` · `uvicorn novarec.serve.api:app --reload`
 
 ## Working style
 - Do only the task in the prompt; keep diffs small; add/adjust tests; run `pytest` before saying done.

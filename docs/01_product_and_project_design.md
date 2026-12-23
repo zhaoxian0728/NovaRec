@@ -9,9 +9,9 @@ Online shops recommend products by learning from what people bought/reviewed bef
 "Given a shopper (user id), show a first page of 10 products that are relevant, varied, and that include fairly-treated brand-new products."
 
 Three stages (think *net → judge → editor*):
-1. **Retrieval**: fast, rough: pull 100 plausible products out of ~1M (Two-Tower + FAISS).
+1. **Retrieval**: fast, rough: pull 100 plausible products out of 300,656 (Two-Tower + FAISS).
 2. **Ranking**: slower, smarter: re-sort those 100 using many clues (XGBoost).
-3. **Re-ranking**: final editor: stop 10 near-identical items; give new items a small fair chance (MMR + rules).
+3. **Re-ranking**: final editor: stop 10 near-identical items; give new items a small fair chance (MMR; the extra hand-set rules were tested on validation and switched off).
 
 ### Users of this project
 | Persona | Need |

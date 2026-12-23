@@ -26,8 +26,17 @@ Tick the box when the end-of-day artifact exists. Each day lists its prompt file
 6. Tick the box below, note surprises in `reports/notes.md`.
 
 ## Progress
-- [ ] Day 0  - [ ] Day 1  - [ ] Day 2  - [ ] Day 3  - [ ] Day 4
-- [ ] Day 5  - [ ] Day 6  - [ ] Day 7  - [ ] Day 8  - [ ] Day 9  - [ ] Day 10
+- [x] Day 0
+- [x] Day 1
+- [x] Day 2
+- [x] Day 3
+- [x] Day 4
+- [x] Day 5
+- [x] Day 6
+- [x] Day 7
+- [x] Day 8
+- [x] Day 9
+- [x] Day 10
 
 ## If you fall behind
 Follow the cut order in `01_product_and_project_design.md` §7. Never cut the leakage-safe split, the four retrievers, the ranker, or sliced evaluation with CIs.

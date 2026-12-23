@@ -30,14 +30,14 @@ GPU check: `import torch; print(torch.cuda.is_available())` (Runtime → Change 
 ## Survive disconnects
 - Save a checkpoint **every epoch** to Drive; make training scripts **resumable**.
 - Write finished artifacts to Drive immediately; never leave them only in `/content`.
-- Long download? Run it in chunks with resume (`download.py` should support `--resume`).
+- Long download? Run it in chunks with resume (`download.py --resume` continues a partial download).
 - Keep the screen awake; don't rely on the session lasting.
 
 ## Downloading the 9 GB reviews file
-Needs internet (Colab ok; Kaggle only with Internet on). Stream and filter on the fly so only the small Parquet reaches Drive. Do NOT save the raw jsonl to Drive unless you have space (~13 GB for both).
+Needs internet (Colab ok; Kaggle only with Internet on). `download.py` saves both raw files to `data/raw/`, which is on Drive in Colab, so you need about 13.4 GB free there for the raw files. The ETL then streams them into small Parquet files.
 
 ## Getting results back to VS Code
-Small artifacts (`content.npy`, `two_tower_*.pt`, `candidates_*.parquet`, `faiss.index`, `results/*.csv`) → download from Drive into your local `artifacts/` for the Day 9 CPU demo. Big files stay on Drive.
+For the CPU demo, download only `serving_bundle.zip` (made by `notebooks/09_export_serving.ipynb`) and unzip it into your local `artifacts/`. Result CSVs and figures belong in `reports/` (Drive keeps copies in `artifacts/results/`). Big files stay on Drive.
 
 ## Which task needs what
 | Task | Resource |

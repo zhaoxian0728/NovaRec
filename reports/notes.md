@@ -240,3 +240,11 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Pipeline p50 / p95 ms: retrieval 2.5 / 3.1, rank 1.1 / 1.4, rerank 0.5 / 0.6, total 4.1 / 5.5.
 - API over HTTP (client time): p50 7.5, p95 9.5, p99 10.4, max 68.2 ms; HTTP + JSON overhead p50 3.2 ms. **Criterion 3 PASS** (p95 < 50 ms). Slowest part by p95: overhead.
 - Surprises: the HTTP layer (FastAPI + JSON + access log) costs almost as much as the whole model pipeline. One request had a 64 ms retrieval spike (kept, it sets the max). Day 9b's "about 13 ms" was a single early request; warmed up, the pipeline takes about 4 ms. The bundle was made with xgboost 3.4.1, the laptop has 3.2.0. Not a load test: one user at a time, local machine, no network delay.
+
+## Day 10: final README and clean-up (no training, tuning or scoring)
+- Rewrote README.md with the test results, limitations and next steps. Every result number was checked against its file in reports/ or these notes.
+- Fixed outdated facts in docs/00, 01, 02 and 07 (catalog size, rules switched off, artifact names, demo files) and ticked all days in docs/06. Sections 6 and 9 of docs/01 are unchanged, because they were fixed before the test.
+- The average of 4.4 liked items per user covers the whole 3-year dataset. The final Two-Tower trained on 1,014,382 likes from 231,059 users (also about 4.4 each); the validation model had 910,732 from 222,986 (about 4.1).
+- Surprise: test_criteria.csv still says criterion 3 is "checked on Day 9"; its PASS is in latency.csv.
+- Clean-up: removed the TODO cell in notebook 02, the "skip if not implemented" test hook (tests/conftest.py) and .env.example (no code read it). Kept `save`/`load` in serve/index.py, because tests/test_serving.py uses them, and `paths.processed`, so the config stays as it was for the results.
+- docs/04 checklist: 5 of 8 items ticked. Not proven by these notes or a test: the exact count of items wrongly called cold, item counts per slice and window, and the "no future counts" rule for item filters.

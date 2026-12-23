@@ -51,11 +51,11 @@ All ranker features are computed **as of window start**, never from events insid
 Raw & processed data stay out of git (see `.gitignore`); keep them on Drive/Kaggle.
 
 ## Sanity checklist (Day 1–2)
-- [ ] timestamp unit confirmed; range printed as dates
-- [ ] counts: users, items, positives, sparsity
-- [ ] % rows dropped by verified_purchase filter
-- [ ] items with no metadata (count)
+- [x] timestamp unit confirmed; range printed as dates
+- [x] counts: users, items, positives, sparsity
+- [x] % rows dropped by verified_purchase filter
+- [x] items with no metadata (count)
 - [ ] items whose global first_ts is earlier than their first in-window interaction (would have been wrongly called cold)
 - [ ] items per slice (cold/long-tail/warm/no-positive-history) per window
-- [ ] test users with ≥1 cold target (number!)
+- [x] test users with ≥1 cold target (number!)
 - [ ] item filters never use future counts; the min-3-positives user filter is counted over the whole window (accepted user-level shortcut)

@@ -12,7 +12,7 @@ Raw reviews+meta ─► ETL (stream, filter, join on parent_asin) ─► Time sp
                                             ▼ top-100 per user
                      Stage 2: XGBoost ranker (LambdaMART, one group per user)
                                             ▼
-                     Stage 3: MMR re-ranker (+ category cap, cold floor) → top-10
+                     Stage 3: MMR re-ranker (category cap + cold floor: tested, off) → top-10
                                             ▼
                          Serve: FAISS IndexFlatIP + FastAPI
 ```
@@ -50,7 +50,7 @@ Excluded forever: `average_rating`, `rating_number`, review text (future leakage
 Training: `XGBRanker(objective="rank:ndcg")`, rows sorted by user, `qid=user`, early stopping on a 10% user hold-out. Users with no positive in their 100 are dropped (report how many).
 
 ## Stage 3: re-ranker
-MMR greedy: `i* = argmax_{i∉S} [ λ·ŝ_i − (1−λ)·max_{j∈S} cos(c_i,c_j) ]`, ŝ = ranker score min-max scaled per user, λ ∈ {0.7, 0.85, 1.0} (1.0 = off). Rules: ≤3 per leaf category; if no cold item in top-10 but one in the 100, swap best cold into slot 10.
+MMR greedy: `i* = argmax_{i∉S} [ λ·ŝ_i − (1−λ)·max_{j∈S} cos(c_i,c_j) ]`, ŝ = ranker score min-max scaled per user, λ ∈ {0.7, 0.85, 1.0} (1.0 = off). Rules: ≤3 per leaf category; if no cold item in top-10 but one in the 100, swap best cold into slot 10. Final choice on validation: λ = 0.85, rules off (`configs/final.yaml`).
 
 ## Time windows (who is trained on what)
 | Used for | Retriever trained on | Ranker: candidates → labels | Scored on |
@@ -61,7 +61,7 @@ MMR greedy: `i* = argmax_{i∉S} [ λ·ŝ_i − (1−λ)·max_{j∈S} cos(c_i,c_
 So the Two-Tower is trained 3×: t<T0, t<T1, t<T2 (same settings).
 
 ## Serving request flow
-`/recommend?user_id=` → user tower → FAISS exact top-(100+m) → drop seen → features + XGBoost re-sort → MMR + rules → top-K with titles. Item tower vectors (cold items included) are computed offline. Latency reported per stage (p50/p95).
+`/recommend?user_id=` → look up the user's vector → FAISS exact top-(100+m), m = number of seen items → drop seen → features + XGBoost re-sort → MMR (rules off) → top-K with titles. User and item tower vectors (cold items included) are computed offline by `scripts/export_serving.py`, so serving needs no PyTorch. Latency reported per stage (p50/p95).
 
 ## Artifacts (written under `artifacts/`, synced to Drive)
-`interactions.parquet`, `items.parquet`, `cutoffs.json`, `content.npy`, `item_index.json`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet` (Day 6), `candidates_T2.parquet` (created on Day 8), `ranker_{val,test}.json`, `faiss.index`, `results/*.csv`.
+`cutoffs.json`, `features/item_index.json`, `features/{T0,T1,T2}/content.npy`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet` (Day 6), `ranker_val.json`, `test/` (Day 8: `candidates_T2.parquet`, `ranker.json`, the frozen lists and `manifest.json`), `serving/` + `serving_bundle.zip` (Day 9), `results/` (Drive copies of the CSVs in `reports/`). The FAISS index is built in memory when the API starts, so it has no file. `interactions.parquet` and `items.parquet` are in `data/interim/`.

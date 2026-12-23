@@ -4,6 +4,6 @@ install:
 test:
 	pytest
 lint:
-	ruff check src tests
+	ruff check src tests scripts
 api:
 	uvicorn novarec.serve.api:app --reload --port 8000
