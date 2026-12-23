@@ -32,7 +32,7 @@ Ranking and re-ranking only **re-order** the Two-Tower's top-100, so Recall@100 
 
 ## Models (math in plain words)
 - **Popularity**: `s(u,i) = #train positives of i`. Bestsellers for all. Zero on cold items.
-- **MF+BPR**: user vector `p_u`, item vector `q_i` (64-d). Loss `-log σ(s(u,i+) − s(u,i−)) + λ‖Θ‖²`: pull liked items closer than random ones. Cold items have no trained `q_i`.
+- **MF+BPR**: user vector `p_u`, item vector `q_i` (64-d). Loss `-log σ(s(u,i+) − s(u,i−))`: pull liked items closer than random ones. Weight decay is a separate AdamW step, not a penalty in the loss. Cold items have no trained `q_i`.
 - **Content-kNN**: user profile = mean content vector of history; score = cosine. No training; treats cold = warm.
 - **Hybrid Two-Tower**: user tower (user-ID emb + mean content of history → 2-layer MLP → L2-norm 64-d) and item tower (item-ID emb **or shared `e_UNK`** + category emb + content → MLP → L2-norm 64-d). Score = dot product.
   - **ID dropout**: during training replace the item-ID embedding by `e_UNK` with prob p∈{0.3,0.5}, so the model also learns from content. At inference every cold item uses `e_UNK`.

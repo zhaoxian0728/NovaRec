@@ -47,6 +47,7 @@ flowchart TD
 - **XGBoost ranker:** re-sorts the 100 using 13 clues, such as recent popularity and product age, to put better items first.
 - **MMR (Maximal Marginal Relevance):** avoids filling the top 10 with near-identical products.
 - **API:** FastAPI serves the result, and FAISS does the fast vector search.
+- **More detail:** [METHODS.md](METHODS.md) explains each method, with its formula and what happened.
 
 ## 📊 Results
 

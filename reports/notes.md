@@ -248,3 +248,8 @@ Append what you did, key numbers, and surprises after each task. Record answers 
 - Surprise: test_criteria.csv still says criterion 3 is "checked on Day 9"; its PASS is in latency.csv.
 - Clean-up: removed the TODO cell in notebook 02, the "skip if not implemented" test hook (tests/conftest.py) and .env.example (no code read it). Kept `save`/`load` in serve/index.py, because tests/test_serving.py uses them, and `paths.processed`, so the config stays as it was for the results.
 - docs/04 checklist: 5 of 8 items ticked. Not proven by these notes or a test: the exact count of items wrongly called cold, item counts per slice and window, and the "no future counts" rule for item filters.
+
+## Day 10: METHODS.md (documentation only; no training, tuning or scoring)
+- Added METHODS.md (one section per method, formulas taken from the code) and a link in README.md. The NDCG and MMR examples use made-up numbers, computed with `ndcg_at_k` and `mmr`.
+- Fixed docs/02: the BPR loss has no penalty term; weight decay is a separate AdamW step.
+- Surprise: the final test ranker uses only 17 trees (best iteration 16, 47 built; from artifacts/serving/ranker_meta.json). The validation ranker used 50.
