@@ -1,6 +1,6 @@
 # NovaRec
 
-NovaRec recommends sports and outdoor products, including brand-new ones that nobody has reviewed yet, by learning from product text and from what people liked before.
+An end-to-end recommender system that picks 10 products for each person from about 300,000 sports and outdoor items, and tests whether product text can help brand-new items get recommended.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-Two--Tower-EE4C2C?logo=pytorch&logoColor=white)
@@ -9,8 +9,8 @@ NovaRec recommends sports and outdoor products, including brand-new ones that no
 
 ## 🌟 Highlights
 
-- **Finds about 2.7x more of what people liked than a bestseller list.** Recall@100 (the share of a person's later liked items that appear in 100 suggestions) is 0.0546, against 0.0204.
-- **The ranker improves the top 10 by about 24%.** NDCG@10 (a score that is higher when correct items are nearer the top) goes from 0.0066 to 0.0082.
+- **The Two-Tower model finds about 2.7x more of what people liked than a bestseller list.** Recall@100 (the share of a person's later liked items that appear in 100 suggestions) is 0.0546, against 0.0204.
+- **The XGBoost ranker improves the top 10 by about 24%.** NDCG@10 (a score that is higher when correct items are nearer the top) goes from 0.0066 to 0.0082.
 - **Fast on a laptop.** 95% of requests finish within 9.5 ms over HTTP (p95 latency), with no GPU.
 - **4 of 5 success criteria passed.** They were set before the test.
 - **The one that failed:** on new items, the hybrid model did not beat ContentKNN, a simple text-similarity method.
@@ -21,11 +21,11 @@ NovaRec recommends sports and outdoor products, including brand-new ones that no
 
 **What NovaRec does.** It picks 100 candidate products for a person, sorts them, and returns a varied top 10. It uses each product's title, description and category, so a new product can be suggested too.
 
-**The data.** Amazon Reviews 2023, Sports and Outdoors. From 19.6 million raw reviews I kept the last 3 years and people with at least 3 liked items (rated 4 or 5 stars). That leaves 1,211,462 reviews from 235,719 people on 300,656 products.
+**The data.** Amazon Reviews 2023, Sports and Outdoors. From 19.6 million raw reviews I kept the last 3 years and people with at least 3 liked items. A like is a 4 or 5 star review from a verified purchase. That leaves 1,211,462 reviews from 235,719 people on 300,656 products.
 
 I built NovaRec to learn how recommendation systems work by building one end to end. I wanted hands-on experience with cleaning messy data, engineering features and finding useful signals, and then comparing different algorithms fairly on the same data.
 
-Author: [zhaoxian0728](https://github.com/zhaoxian0728)
+Author: Tan Zhao Xian ([zhaoxian0728](https://github.com/zhaoxian0728))
 
 ## 🧭 How it works
 
@@ -75,7 +75,7 @@ All results in this section are on the test set, which was scored once, unless m
 
 **What this means**
 
-- **Against bestsellers:** the Two-Tower finds about 2.7x more liked items, but most of that gain is on products that already have many likes.
+- **Against bestsellers:** the Two-Tower finds about 2.7x more liked items, but most of that gain is on products with more than 5 earlier likes.
 - **Criterion 1 FAILED:** on new items, ContentKNN scored 0.0294 and the hybrid 0.0094. The likely reason is that the hybrid learns only from products that already have likes, so it leans towards them. ContentKNN looks only at text and treats old and new products the same.
 - **Ranker and MMR:** the ranker put correct items higher. MMR made the list more varied, with no clear change in NDCG@10.
 - **Why the scores look low:** each model must find a few items among 300,656 products, with no shortcut list. Histories are also short: about 4.4 liked items per person on average (1,048,835 / 235,719). That average covers the whole 3-year dataset. Models see only the likes before their cutoff date, so the average at training time was slightly lower.
@@ -194,7 +194,7 @@ The camping and hiking items are a loose match for someone who likes the outdoor
 ## 🔬 Fair testing
 
 - **Split by time.** Three dates, T0 < T1 < T2, cut the data. Validation is T1 to T2. The test is everything after T2, the last 15% of the period.
-- **Only the past is used.** Every feature is built from events before the relevant date. Average star ratings and review text are never used, because they can contain information from the future.
+- **Only the past is used.** Every feature is built from events before the relevant date. Average star ratings and review text are never used, because they can contain information from the future. One exception: people were included if they had at least 3 liked items over the whole 3 years, which includes the test period.
 - **Tamper tests.** Unit tests change events after a cutoff date and check that features, models and recommendation lists stay the same.
 - **Same rules for every model.** Each one ranks the full catalog and is scored by the same function.
 - **Rehearsal first.** The full test script had to reproduce the known validation numbers before it could run on the test set.
@@ -266,6 +266,7 @@ For Colab and Kaggle setup, see [docs/07](docs/07_colab_kaggle_guide.md).
 - The hybrid was tuned with only a small search on validation.
 - The balance between relevance and variety is one hand-set number, chosen on validation.
 - Product details come from a single snapshot, so I assume they were already known when the product was listed.
+- People were included only if they had at least 3 liked items over the whole 3 years, which includes the test period. Results may differ for less active people.
 - It covers one product category and one time period. People with no history are not covered.
 
 **Next steps**
