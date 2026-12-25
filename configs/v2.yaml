@@ -15,3 +15,10 @@ v2:
     ranker_params:                # added to ranker.params from final.yaml, for this step only
       lambdarank_pair_method: mean
       lambdarank_num_pair_per_sample: 4
+  step2a:
+    max_likes_per_user: 100       # only a person's newest likes count
+    shrink: 10                    # makes links based on few people weaker
+    users_per_block: 2000
+    ranker_seeds: [42, 43, 44, 45, 46]   # the first one must be `seed`
+    min_better_seeds: 4
+    mix_share: 0.25               # information only, part F
