@@ -22,3 +22,5 @@ v2:
     ranker_seeds: [42, 43, 44, 45, 46]   # the first one must be `seed`
     min_better_seeds: 4
     mix_share: 0.25               # information only, part F
+  step2b:
+    ranker_seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # new, fixed in advance

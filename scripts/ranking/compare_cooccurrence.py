@@ -40,6 +40,7 @@ from novarec.data import split
 from novarec.eval.diversity import beyond_accuracy
 from novarec.eval.evaluate import UNSTABLE_BELOW
 from novarec.models.cooccurrence import COOC_COLS, CoOccurrence
+from novarec.ranking.average import average_candidates
 from novarec.ranking.features import FEATURE_COLS
 from novarec.ranking.xgb_ranker import feature_importance, rerank_candidates, train_ranker
 from novarec.utils.seed import set_seed
@@ -76,12 +77,40 @@ def check_settings(cfg: dict) -> None:
 
 
 @contextlib.contextmanager
-def called_step_2a():
+def called_step(step: str, needs: str = "step 1b"):
     """The checks of step 1c are used again here; their stop message should name this step."""
     try:
         yield
     except SystemExit as e:
-        raise SystemExit(str(e).replace("Step 1c", "Step 2a")) from e
+        raise SystemExit(str(e).replace("Step 1c needs the files of step 1b",
+                                        f"Step {step} needs the files of {needs}")) from e
+
+
+def load_step_1b(interim: str, artifacts: str, cfg: dict, published, expect_users,
+                 out_reports: Path, step: str = "2a") -> dict:
+    """Section A: the data, version 1 and the step 1b files, all checked, for the choose group.
+
+    Adds to what load_and_check returns: t0_path, parts and tt (the T1 part files and the Two-Tower
+    products), saved and saved_result (the step 1b list of version 1's length and its scores)."""
+    v2, v2_dir = cfg["v2"], Path(artifacts) / cfg["v2"]["artifacts_subdir"]
+    s1b, k, k_ret = v2["step1b"], cfg["eval"]["k_rank"], cfg["eval"]["k_retrieval"]
+    n, n_max, old_dir = cfg["ranker"]["n_candidates"], max(s1b["list_sizes"]), v2_dir / "step1b"
+    loaded = cl.load_and_check(interim, artifacts, cfg, published, expect_users)
+    out = {x: loaded[x] for x in ("data", "prep", "v1_recs", "v1_tt")}
+    del loaded                                           # from here on: the choose group only
+    users, t0_path = out["prep"]["user_ids"], old_dir / "candidates_T0.parquet"
+    with called_step(step):
+        if not pm.full_lists(pm.read_candidates(t0_path), n_max):
+            raise pm.stop(t0_path, f"the ranks do not run from 1 to {n_max} for every person")
+        parts, tt = pm.check_parts(old_dir / "candidates_T1", users, s1b["users_per_chunk"], n_max,
+                                   out["data"]["common"]["item_index"], max(n_max, k_ret))
+        saved = pm.read_top100(old_dir / f"top100_{n}.npz", users)
+        saved_result = cl.quiet_evaluate(saved, out["prep"], cfg)
+        pm.check_saved_scores({pm.topk_run(n): saved_result}, [n], [v2_dir / "reports", out_reports],
+                              k)
+    print(f"All step 1b files are fine: {len(parts)} part files, {len(users):,} people.")
+    return {**out, "t0_path": t0_path, "parts": parts, "tt": tt, "saved": saved,
+            "saved_result": saved_result}
 
 
 # ---------------------------------------------------------------------- B. the new clues
@@ -112,12 +141,12 @@ def signal_table(table: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------- C. train and score
-def train_pairs(table: pd.DataFrame, n: int, cfg: dict) -> tuple[dict, list[dict]]:
-    """Two rankers per seed: without and with the new clues.
+def train_pairs(table: pd.DataFrame, n: int, cfg: dict, seeds=None) -> tuple[dict, list[dict]]:
+    """Two rankers per seed (default: the seeds of step 2a): without and with the new clues.
 
     Returns ({(run, seed): (ranker, its columns)}, hold-out rows of the first seed). The seed also
     chooses the hold-out people, so both rankers of a pair use the same ones."""
-    k, seeds = cfg["eval"]["k_rank"], cfg["v2"]["step2a"]["ranker_seeds"]
+    k, seeds = cfg["eval"]["k_rank"], seeds or cfg["v2"]["step2a"]["ranker_seeds"]
     rankers, holdout = {}, []
     for seed in seeds:
         best = {}
@@ -135,9 +164,12 @@ def train_pairs(table: pd.DataFrame, n: int, cfg: dict) -> tuple[dict, list[dict
 
 
 def score_all(rankers: dict, data: dict, cooc: CoOccurrence, parts: list, n: int,
-              width: int) -> dict:
-    """{(run, seed): [n_users, width] ranked item indices}. Each T1 table is built only once."""
-    index, out = data["common"]["item_index"], {key: [] for key in rankers}
+              width: int, averages: dict | None = None) -> dict:
+    """{(run, seed): [n_users, width] ranked item indices}. Each T1 table is built only once.
+
+    averages: {name: keys of rankers with the same columns}. Adds {name: their averaged ranking}."""
+    index, averages = data["common"]["item_index"], averages or {}
+    out = {key: [] for key in (*rankers, *averages)}
     for j, (path, users) in enumerate(parts):
         cands = pd.read_parquet(path)
         table = rr.validation_table(data["inter"], data["items"], cands[cands["rank"] <= n],
@@ -149,6 +181,10 @@ def score_all(rankers: dict, data: dict, cooc: CoOccurrence, parts: list, n: int
         for key, (model, cols) in rankers.items():
             ranked = rerank_candidates(model, table, feature_cols=cols)
             out[key].append(rr.to_recs(ranked, "ranker_rank", users, index, width))
+        for name, keys in averages.items():
+            ranked = average_candidates([rankers[key][0] for key in keys], table,
+                                        feature_cols=rankers[keys[0]][1])
+            out[name].append(rr.to_recs(ranked, "ranker_rank", users, index, width))
         del table
     return {key: np.vstack(x) for key, x in out.items()}
 
@@ -159,10 +195,10 @@ def ndcg(result, group: str, k: int) -> float:
 
 
 def check_same_as_saved(new: np.ndarray, saved: np.ndarray, new_result, saved_result, run: str,
-                        k: int) -> int:
-    """The ranker without new clues must repeat the step 1b list. Returns the people who differ."""
+                        k: int, step: str = "1b") -> int:
+    """The new ranker must repeat the list that `step` saved. Returns the people who differ."""
     differ = int((new[:, :SAVED] != saved).any(axis=1).sum())
-    print(f"\nSafety check: the new {run} ranker against the list step 1b saved.")
+    print(f"\nSafety check: the new {run} ranker against the list step {step} saved.")
     if differ == 0:
         print(f"  Exactly the same list for all {len(saved):,} people.\n  PASS")
         return 0
@@ -170,9 +206,9 @@ def check_same_as_saved(new: np.ndarray, saved: np.ndarray, new_result, saved_re
     print(f"  {differ:,} of {len(saved):,} people have a different list. Overall NDCG@{k}: expected "
           f"{exp:.6f}, actual {got:.6f}. Allowed difference: {SCORE_TOL:g}")
     if not abs(got - exp) <= SCORE_TOL:
-        raise SystemExit(f"STOP: the new {run} ranker does not repeat the step 1b result, so the new "
-                         f"clues cannot be judged fairly. Nothing was saved. Check that the XGBoost "
-                         f"version ({xgboost.__version__}) and the data are the same as in step 1b.")
+        raise SystemExit(f"STOP: the new {run} ranker does not repeat the step {step} result, so the "
+                         f"new clues cannot be judged fairly. Nothing was saved. Check that the XGBoost "
+                         f"version ({xgboost.__version__}) and the data are the same as in step {step}.")
     print("  PASS (small differences only)")
     return differ
 
@@ -301,31 +337,20 @@ def run(interim: str, artifacts: str, reports: str | None = None, cfg: dict | No
     check (toy tests only)."""
     cfg = load_v2_config(tw.load_final(final_path, cfg), v2_path)
     check_settings(cfg)
-    v2, v2_dir = cfg["v2"], Path(artifacts) / cfg["v2"]["artifacts_subdir"]
-    s1b, s2a, k, k_ret = v2["step1b"], v2["step2a"], cfg["eval"]["k_rank"], cfg["eval"]["k_retrieval"]
-    n, n_max = cfg["ranker"]["n_candidates"], max(s1b["list_sizes"])
+    v2, s2a, n = cfg["v2"], cfg["v2"]["step2a"], cfg["ranker"]["n_candidates"]
+    k, k_ret = cfg["eval"]["k_rank"], cfg["eval"]["k_retrieval"]
     topk, cooc_name, first_seed = pm.topk_run(n), cooc_run(n), s2a["ranker_seeds"][0]
-    old_dir, out_dir = v2_dir / "step1b", v2_dir / "step2a"
+    out_dir = Path(artifacts) / v2["artifacts_subdir"] / "step2a"
     out_reports = Path(reports or v2["reports_dir"])
     set_seed(cfg["seed"])
 
-    loaded = cl.load_and_check(interim, artifacts, cfg, published, expect_users)
-    data, prep, v1_recs, v1_tt = (loaded[x] for x in ("data", "prep", "v1_recs", "v1_tt"))
-    del loaded                                           # from here on: the choose group only
+    loaded = load_step_1b(interim, artifacts, cfg, published, expect_users, out_reports)
+    data, prep, v1_recs, v1_tt, tt = (loaded[x] for x in ("data", "prep", "v1_recs", "v1_tt", "tt"))
     users, common = prep["user_ids"], data["common"]
-    t0_path = old_dir / "candidates_T0.parquet"
-    with called_step_2a():
-        if not pm.full_lists(pm.read_candidates(t0_path), n_max):
-            raise pm.stop(t0_path, f"the ranks do not run from 1 to {n_max} for every person")
-        parts, tt = pm.check_parts(old_dir / "candidates_T1", users, s1b["users_per_chunk"], n_max,
-                                   common["item_index"], max(n_max, k_ret))
-        saved = pm.read_top100(old_dir / f"top100_{n}.npz", users)
-        saved_result = cl.quiet_evaluate(saved, prep, cfg)
-        pm.check_saved_scores({topk: saved_result}, [n], [v2_dir / "reports", out_reports], k)
-    print(f"All step 1b files are fine: {len(parts)} part files, {len(users):,} people.")
 
     print("\n=== B. The new clues ===")
-    table = add_clues(cl.t0_table(data, t0_path, n, cfg), fit_cooccurrence(data, "T0", cfg))
+    table = cl.t0_table(data, loaded["t0_path"], n, cfg)
+    table = add_clues(table, fit_cooccurrence(data, "T0", cfg))
     signal = signal_table(table)
     print("\nDo the clues carry a signal? T0 candidates, before any training:")
     print(signal.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
@@ -335,10 +360,11 @@ def run(interim: str, artifacts: str, reports: str | None = None, cfg: dict | No
     rankers, holdout = train_pairs(table, n, cfg)
     del table
     cooc = fit_cooccurrence(data, CUT, cfg)
-    scored = score_all(rankers, data, cooc, parts, n, max(n, k_ret))
+    scored = score_all(rankers, data, cooc, loaded["parts"], n, max(n, k_ret))
     by_seed = {key: cl.quiet_evaluate(r, prep, cfg) for key, r in scored.items()}
     old_key, new_key = (topk, first_seed), (cooc_name, first_seed)
-    differ = check_same_as_saved(scored[old_key], saved, by_seed[old_key], saved_result, topk, k)
+    differ = check_same_as_saved(scored[old_key], loaded["saved"], by_seed[old_key],
+                                 loaded["saved_result"], topk, k)
     out_dir.mkdir(parents=True, exist_ok=True)           # nothing is saved before this line
     ranker = rankers[new_key][0]
     ranker.save_model(out_dir / f"ranker_{cooc_name}.json")
