@@ -29,3 +29,5 @@ v2:
     max_word_pieces: 256
     batch_size: 256
     mix_share: 0.25               # information only
+  step3b:
+    text_share: 0.25              # share of the list of 100 that comes from the new text model

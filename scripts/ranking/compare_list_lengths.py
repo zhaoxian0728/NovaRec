@@ -166,9 +166,16 @@ def save_t1_parts(model, knn, prep: dict, tt: np.ndarray, n: int, size: int, fol
 
 
 # ---------------------------------------------------------------------- D. rankers
-def t0_table(data: dict, t0_path: Path, n: int, cfg: dict) -> pd.DataFrame:
-    """The ranker's training table: the first n Two-Tower products of the T0 users."""
-    cands = pd.read_parquet(t0_path)
+def as_candidates(source) -> pd.DataFrame:
+    """A candidate table: a Parquet file, or a table that is already in memory."""
+    return source if isinstance(source, pd.DataFrame) else pd.read_parquet(source)
+
+
+def t0_table(data: dict, t0_path, n: int, cfg: dict) -> pd.DataFrame:
+    """The ranker's training table: the first n products of the T0 users.
+
+    t0_path: the candidate file, or the candidates themselves (step 3b)."""
+    cands = as_candidates(t0_path)
     table = rr.training_table(data["inter"], data["items"], cands[cands["rank"] <= n],
                               data["common"]["cutoffs"], data["common"]["item_index"],
                               data["content"]["T0"], cfg, expect_t0=None)

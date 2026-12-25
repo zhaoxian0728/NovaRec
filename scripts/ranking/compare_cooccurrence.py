@@ -164,20 +164,24 @@ def train_pairs(table: pd.DataFrame, n: int, cfg: dict, seeds=None) -> tuple[dic
 
 
 def score_all(rankers: dict, data: dict, cooc: CoOccurrence, parts: list, n: int,
-              width: int, averages: dict | None = None) -> dict:
+              width: int, averages: dict | None = None, more_clues=None) -> dict:
     """{(run, seed): [n_users, width] ranked item indices}. Each T1 table is built only once.
 
-    averages: {name: keys of rankers with the same columns}. Adds {name: their averaged ranking}."""
+    averages: {name: keys of rankers with the same columns}. Adds {name: their averaged ranking}.
+    parts: [(candidate file or table, its users)]. more_clues: a function that adds columns to a table
+    (step 3b)."""
     index, averages = data["common"]["item_index"], averages or {}
     out = {key: [] for key in (*rankers, *averages)}
-    for j, (path, users) in enumerate(parts):
-        cands = pd.read_parquet(path)
+    for j, (source, users) in enumerate(parts):
+        cands = cl.as_candidates(source)
         table = rr.validation_table(data["inter"], data["items"], cands[cands["rank"] <= n],
                                     data["common"]["cutoffs"], index, data["content"][CUT])
         del cands
         if j == 0:
             rr.check_features(table, f"{CUT}, list of {n}, first part")
         table = add_clues(table, cooc)
+        if more_clues is not None:
+            table = more_clues(table)
         for key, (model, cols) in rankers.items():
             ranked = rerank_candidates(model, table, feature_cols=cols)
             out[key].append(rr.to_recs(ranked, "ranker_rank", users, index, width))
