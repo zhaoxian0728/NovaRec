@@ -6,3 +6,7 @@ v2:
   list_sizes: [100, 200, 500]
   knn_shares: [0.0, 0.25, 0.5]    # share of the list that comes from ContentKNN
   min_all_recall_ratio: 0.95
+  step1b:
+    list_sizes: [100, 200, 500]
+    users_per_chunk: 2000         # validation users per block, to save memory
+    t0_recall_tol: 0.003          # the retrained T0 model may differ this much from version 1
