@@ -1,4 +1,4 @@
-"""Day 7. XGBoost LambdaMART ranker over the top-100 candidates (CPU is fine).
+"""XGBoost LambdaMART ranker over the top-100 candidates (CPU is fine).
 
 Plain words
 -----------

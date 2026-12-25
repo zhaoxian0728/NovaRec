@@ -1,12 +1,12 @@
-"""Day 9c. Latency benchmark: how long one /recommend request takes on this laptop's CPU.
+"""Latency benchmark: how long one /recommend request takes on this machine's CPU.
 
-Usage (repo root, Windows):  .venv\\Scripts\\python.exe scripts\\benchmark_latency.py
+Usage (repo root, Windows):  .venv\\Scripts\\python.exe scripts\\evaluation\\benchmark_latency.py
 
 It measures the same random known users (seed from the config) twice, one request at a time:
   1. PIPELINE: Pipeline.recommend called directly; stage times come from its own timings_ms.
   2. API: the same requests over HTTP to a real uvicorn server on 127.0.0.1 that this script
      starts on a free port and always stops at the end (also after an error).
-Criterion 3 (docs/01): p95 API latency < 50 ms on CPU, all three stages. Only measures:
+Criterion 3 (docs/evaluation.md): p95 API latency < 50 ms on CPU, all three stages. Only measures:
 nothing in the pipeline, the API or artifacts/ is changed.
 
 Plain words
@@ -357,7 +357,7 @@ def main(argv=None) -> dict:
     print(f"\nWrote {a.csv} and {a.fig}")
 
     by = {r["stage"]: r for r in rows}
-    note = (f"## Day 9c: latency benchmark (local CPU, {info['date_utc']} UTC)\n"
+    note = (f"## Latency benchmark (local CPU, {info['date_utc']} UTC)\n"
             f"- {len(users)} random known users (seed {seed}), k = {k}, one request at a time, "
             f"{len(warm)} warm-up requests not counted; {info['cpu']}, {info['ram']} RAM, "
             f"{info['os']}, catalog {info['catalog_size']:,} items, default threads.\n"
@@ -372,7 +372,7 @@ def main(argv=None) -> dict:
             f"{by['overhead']['p50_ms']:.1f} ms. **Criterion 3 {v}** (p95 < 50 ms). "
             f"Slowest part by p95: {slowest}.\n"
             f"- Not a load test: one user at a time, local machine, no network delay.\n")
-    print("\n--- paste into reports/notes.md ---\n" + note + "--- end ---")
+    print("\n--- summary ---\n" + note + "--- end ---")
     return {"rows": rows, "verdict": v, "api_p95": api_p95, "proc": proc, "note": note}
 
 

@@ -1,4 +1,4 @@
-"""Day 1. Download the raw Amazon Reviews 2023 files (reviews + product metadata).
+"""Download the raw Amazon Reviews 2023 files (reviews + product metadata).
 
 Files are streamed to disk in small pieces, so memory use stays tiny even for the 9 GB file.
 

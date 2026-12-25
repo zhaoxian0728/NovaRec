@@ -1,4 +1,4 @@
-"""Day 7: the as-of rule. Changing events at/after the cutoff must not change any feature."""
+"""The as-of rule. Changing events at/after the cutoff must not change any feature."""
 import pandas as pd
 
 from novarec.ranking.features import build_ranker_table

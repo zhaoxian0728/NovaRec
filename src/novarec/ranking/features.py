@@ -1,7 +1,7 @@
-"""Day 7. Ranker feature builder: one row of numbers per (user, candidate item).
+"""Ranker feature builder: one row of numbers per (user, candidate item).
 
 HARD RULE: every statistic reads only events with ts < as_of (unix seconds). The first line of
-build_ranker_table drops everything else, and tests/test_ranker_*.py check it.
+build_ranker_table drops everything else, and tests/ranking/test_ranker_*.py check it.
 Never uses average_rating, rating_number or review text. Missing values stay NaN; features are float32.
 
 Plain words
@@ -25,7 +25,7 @@ DAY = 86_400                # seconds
 RECENT_DAYS = 30
 COS_CHUNK = 1_000_000       # rows per block when computing cosines (keeps memory small)
 
-# The ranker's inputs, in order. 07b imports this; `y` is never a feature.
+# The ranker's inputs, in order. xgb_ranker.py and the scripts import this; `y` is never a feature.
 FEATURE_COLS = (
     # retrieval (copied from the candidates file)
     "tt_score", "rank", "content_cos",

@@ -1,4 +1,4 @@
-"""Day 7: ranker features on toy data. Times are in days * DAY (unix seconds); as_of = day 100."""
+"""Ranker features on toy data. Times are in days * DAY (unix seconds); as_of = day 100."""
 import numpy as np
 import pandas as pd
 import pytest

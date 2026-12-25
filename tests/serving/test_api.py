@@ -19,7 +19,7 @@ def test_health():
 
 
 # ---------------------------------------------------------------------- toy serving folder
-# Day 9a's toy folder (tests/test_serving.py), copied so this file can change parity/titles.
+# the toy folder (tests/serving/test_serving.py), copied so this file can change parity/titles.
 toy = ts.toy
 ENDPOINTS = ("/info", "/demo_users", "/history", "/recommend", "/similar")
 

@@ -2,7 +2,7 @@
 
 Usage:  python scripts/retrieval/tune_two_tower.py [--resume] [--config configs/dev_small.yaml]
                                          [--interim data/interim] [--artifacts artifacts]
-Why: on Day 5a the hybrid Two-Tower was best at epoch 1 and then overfit (training loss kept
+Why: in the first run the hybrid Two-Tower was best at epoch 1 and then overfit (training loss kept
 falling, validation got worse). The ID embeddings are the likely cause, so this script tries to
 slow the model down or hold it back:
 - Stage 1, learning rate (lr): 0.0003 and 0.0001.
@@ -11,7 +11,7 @@ slow the model down or hold it back:
 - Stage 3, temperature tau 0.05 and 0.1 with the stage 2 pick (how sharp the softmax is).
 Everything else comes from the config (id_dropout, logQ, sizes, batch size, seed, epochs,
 patience), with the same early stopping on the same fixed 10,000 validation users.
-Reference: the Day 5a checkpoint artifacts/two_tower_T1.pt, loaded read-only (never retrained).
+Reference: the run_two_tower.py checkpoint artifacts/two_tower_T1.pt, loaded read-only (never retrained).
 
 Pick rule after every stage, over all runs so far (reference included):
 1. keep runs whose warm NDCG@10 is at least 95% of the best warm NDCG@10;
@@ -22,7 +22,7 @@ Pick rule after every stage, over all runs so far (reference included):
 Checkpoints: artifacts/tuning/{run}/two_tower_T1[_last].pt. Finished runs are skipped;
 --resume continues an interrupted run. Outputs: reports/val_tuning.csv and
 artifacts/results/final.yaml (copy it to configs/final.yaml and commit it).
-Validation window only. There is deliberately no option for the test window (CLAUDE.md rule 4).
+Validation window only. There is deliberately no option for the test window.
 """
 from __future__ import annotations
 
@@ -44,8 +44,8 @@ from scripts.retrieval import run_baselines as rb
 from scripts.retrieval import run_mf_bpr as rm
 from scripts.retrieval import run_popularity as rp
 
-REFERENCE = "day5a"
-# Day 5a validation Recall@100 (reports/notes.md); the reference must reproduce these.
+REFERENCE = "first_run"
+# Validation Recall@100 of the first run (reports/val_two_tower.csv); the reference must reproduce these.
 EXPECTED_REF = {"all": 0.0478, "cold": 0.0073, "longtail": 0.0012, "warm": 0.0910}
 STAGES = [("lr", [3e-4, 1e-4]), ("weight_decay", [1.0]), ("tau", [0.05, 0.1])]
 WARM_KEEP = 0.95                          # keep runs with warm NDCG@10 >= 95% of the best
@@ -128,9 +128,9 @@ def check_reference(res, expected: dict):
     got = {s: round(mean_of(res, s, "Recall@100"), 4) for s in expected}
     bad = {s: (got[s], expected[s]) for s in expected if got[s] != round(expected[s], 4)}
     if bad:
-        raise SystemExit(f"STOP: the reference does not reproduce Day 5a Recall@100 "
+        raise SystemExit(f"STOP: the reference does not reproduce the first run's Recall@100 "
                          f"(got, expected): {bad}. Check data/checkpoint before tuning.")
-    print(f"Reference reproduces Day 5a Recall@100: {got}  PASS")
+    print(f"Reference reproduces the first run's Recall@100: {got}  PASS")
 
 
 # ---------------------------------------------------------------------- outputs
@@ -188,8 +188,8 @@ def run(interim: str, artifacts: str, out_csv: str = "reports/val_tuning.csv",
     results, info = {}, {}
     main = art / f"{ra.CKPT}.pt"
     if not main.exists():
-        raise FileNotFoundError(f"{main} not found. Run scripts/retrieval/run_two_tower.py first (Day 5a).")
-    print(f"\n--- {REFERENCE}: loading the Day 5a checkpoint {main} (not retrained) ---")
+        raise FileNotFoundError(f"{main} not found. Run scripts/retrieval/run_two_tower.py first.")
+    print(f"\n--- {REFERENCE}: loading the run_two_tower.py checkpoint {main} (not retrained) ---")
     ref = TwoTower().fit(inter, items, params=base, ckpt_dir=art, from_checkpoint=True, **common)
     score(REFERENCE, ref, base, "reference")
     del ref
@@ -221,7 +221,7 @@ def run(interim: str, artifacts: str, out_csv: str = "reports/val_tuning.csv",
           + ", ".join(f"{r} {info[r]['best_epoch']}" for r in results))
 
     if pick == REFERENCE:
-        print("\nKept the Day 5a settings: no tuned run was clearly better.")
+        print("\nKept the first settings: no tuned run was clearly better.")
     else:
         print(f"\nFinal pick: {pick} (best epoch {info[pick]['best_epoch']}).")
     final = final_yaml(info, pick)

@@ -6,7 +6,7 @@ Trains on positives before C = T1 (GPU if available), early-stops on Recall@100 
 random subset of validation users, saves artifacts/mf_last.pt (every epoch) and artifacts/mf.pt
 (best), then evaluates all validation users and saves reports/val_mf_bpr.csv.
 
-Validation window only. There is deliberately no option for the test window (CLAUDE.md rule 4).
+Validation window only. There is deliberately no option for the test window.
 """
 from __future__ import annotations
 

@@ -1,19 +1,19 @@
-"""Day 6b: the three final Two-Tower copies (T0, T1, T2) and the ranker candidates for T0 and T1.
+"""The three final Two-Tower copies (T0, T1, T2) and the ranker candidates for T0 and T1.
 
 Usage:  python scripts/retrieval/train_windows.py [--resume] [--interim data/interim] [--artifacts artifacts]
-Always reads configs/final.yaml (the Day 6a pick) merged on top of configs/default.yaml.
+Always reads configs/final.yaml (the tuning pick) merged on top of configs/default.yaml.
 
 Models, all with the same settings, in artifacts/final/:
-- T1: NOT retrained. The Day 6a checkpoint final.t1_checkpoint is loaded, its settings and epoch
+- T1: NOT retrained. The tuning checkpoint final.t1_checkpoint is loaded, its settings and epoch
   count are checked, and it is copied to artifacts/final/two_tower_T1.pt.
 - T0 (positives with ts < T0) and T2 (ts < T2): exactly final.fixed_epochs epochs, no early
-  stopping (T2 has no labels we may look at before Day 8; T0 follows the same recipe). Each uses its
+  stopping (T2 has no labels we may look at before the final test; T0 follows the same recipe). Each uses its
   own window's content features. A finished window is skipped only if its settings AND its epoch
   count match final.yaml; --resume continues an interrupted one.
 Candidates (top-100 per user, seen items removed, full eligible catalog, cold items included):
 - artifacts/candidates_T0.parquet: T0 model, users with a target in [T0, T1) (ranker training).
 - artifacts/candidates_T1.parquet: T1 model, the validation users, targets in [T1, T2).
-  T2 candidates are made on Day 8 with export_candidates(); nothing here reads the test window.
+  T2 candidates are made by final_test.py with export_candidates(); nothing here reads the test window.
 Report: reports/candidate_report.csv (Recall@100 per slice with 95% CIs, users with a positive
 in their top 100/200/500, cold positives found, cold share of candidates, training pairs/epochs).
 """
@@ -42,11 +42,11 @@ from scripts.retrieval import run_popularity as rp
 from scripts.retrieval import tune_two_tower as tt
 
 FINAL_YAML = ROOT / "configs" / "final.yaml"
-# Retriever cutoff -> evaluation window of its labels (split.eval_windows). No T2 here (Day 8).
+# Retriever cutoff -> evaluation window of its labels (split.eval_windows). No T2 here (final_test.py).
 CAND_WINDOWS = {"T0": "ranker_A", "T1": "validation"}
 INFO_K = (200, 500)              # extra list lengths, shown as information only
 SLICES = ("all", "cold", "longtail", "warm")
-SANITY_TOL = 1e-4                # T1 Recall@100 may differ from the 06a table by at most this
+SANITY_TOL = 1e-4                # T1 Recall@100 may differ from the tuning table by at most this
 MIN_RANKER_USERS = 2000          # fewer T0 users with a positive in their 100 -> warning
 
 
@@ -56,7 +56,7 @@ def load_final(final_path=FINAL_YAML, base: dict | None = None) -> dict:
     p = Path(final_path)
     if not p.exists():
         raise FileNotFoundError(
-            f"{p} not found. It holds the Two-Tower settings picked on Day 6a: copy "
+            f"{p} not found. It holds the Two-Tower settings picked by tune_two_tower.py: copy "
             f"artifacts/results/final.yaml to configs/final.yaml, commit it, then run again.")
     raw = yaml.safe_load(p.read_text()) or {}
     need = {"fixed_epochs", "t1_checkpoint"}
@@ -91,12 +91,12 @@ def window_status(folder: Path, w: str, params: dict, cutoff: float, seed: int) 
 # ---------------------------------------------------------------------- models
 def load_t1(inter, items, common: dict, params: dict, art: Path, t1_checkpoint: str,
             final_dir: Path) -> TwoTower:
-    """Load the Day 6a T1 checkpoint (settings checked, never retrained) and copy it."""
+    """Load the tuned T1 checkpoint (settings checked, never retrained) and copy it."""
     src = art / t1_checkpoint
     if src.name != "two_tower_T1.pt":
         raise ValueError(f"final.t1_checkpoint must point to a two_tower_T1.pt file, got {src}")
     if not src.exists():
-        raise FileNotFoundError(f"{src} not found (final.t1_checkpoint). Run Day 6a first.")
+        raise FileNotFoundError(f"{src} not found (final.t1_checkpoint). Run tune_two_tower.py first.")
     print(f"\n--- T1: loading {src} (not retrained) ---")
     model = TwoTower().fit(inter, items, params=params, ckpt_dir=src.parent,
                            from_checkpoint=True, **common)       # raises if settings differ
@@ -128,7 +128,7 @@ def train_window(w: str, inter, items, common: dict, params: dict, folder: Path,
 
 # ---------------------------------------------------------------------- candidates
 def export_candidates(model, knn, user_ids, seen, n: int, path, item_ids, recs=None):
-    """Top-n candidates per user as a Parquet table (Day 8 reuses this for T2).
+    """Top-n candidates per user as a Parquet table (final_test.py reuses this for T2).
 
     Columns: user_id, item_id, rank (1 = best), tt_score, content_cos (float32). Seen items are
     removed by recommend(); -1 padding is dropped, so ranks run 1..m without gaps. `recs` may be
@@ -199,15 +199,15 @@ def window_report(w: str, model, prep: dict, recs: np.ndarray, cfg: dict, n: int
 
 
 def check_t1(res, tuning_csv: Path, run_name: str):
-    """T1 Recall@100 (mean and CI, unrounded) must match the chosen run in the 06a table."""
+    """T1 Recall@100 (mean and CI, unrounded) must match the chosen run in the tuning table."""
     df = pd.read_csv(tuning_csv)
     mine = df[df["model"] == run_name].set_index("slice")
     if mine.empty:
         raise SystemExit(f"STOP: run '{run_name}' is not in {tuning_csv}. Check "
-                         f"final.t1_checkpoint and the 06a table.")
+                         f"final.t1_checkpoint and the tuning table.")
     t = res.table[res.table["metric"] == "Recall@100"].set_index("slice")
     bad = []
-    print(f"\nSanity check against the 06a table ({tuning_csv}, run {run_name}), "
+    print(f"\nSanity check against the tuning table ({tuning_csv}, run {run_name}), "
           f"tolerance {SANITY_TOL}:")
     for s in SLICES:
         for got_col, exp_col in (("mean", "Recall@100"), ("ci_lo", "Recall@100_lo"),
@@ -218,8 +218,8 @@ def check_t1(res, tuning_csv: Path, run_name: str):
             if not (abs(d) <= SANITY_TOL or (np.isnan(got) and np.isnan(exp))):
                 bad.append(f"{s} {got_col} {got:.6f} vs {exp:.6f}")
     if bad:
-        raise SystemExit("STOP: the T1 numbers do not match the 06a table: " + "; ".join(bad)
-                         + ". Nothing was trained for T0/T2. Tell the project owner.")
+        raise SystemExit("STOP: the T1 numbers do not match the tuning table: " + "; ".join(bad)
+                         + ". Nothing was trained for T0/T2. Check the checkpoint and the data.")
     print("  PASS")
 
 
@@ -227,7 +227,7 @@ def find_tuning_csv(art: Path) -> Path:
     for p in (art / "results" / "val_tuning.csv", Path("reports") / "val_tuning.csv"):
         if p.exists():
             return p
-    raise SystemExit("STOP: the 06a table was not found (artifacts/results/val_tuning.csv or "
+    raise SystemExit("STOP: the tuning table was not found (artifacts/results/val_tuning.csv or "
                      "reports/val_tuning.csv); the T1 sanity check needs it.")
 
 
@@ -241,7 +241,7 @@ def free_memory():
 def run(interim: str, artifacts: str, cfg: dict | None = None, resume: bool = False,
         final_path=FINAL_YAML, tuning_csv="auto",
         out_csv: str = "reports/candidate_report.csv") -> dict:
-    """tuning_csv: path of the 06a table, 'auto' to look for it, None to skip the check (tests)."""
+    """tuning_csv: path of the tuning table, 'auto' to look for it, None to skip the check (tests)."""
     cfg = load_final(final_path, cfg)
     art = Path(artifacts)
     final_dir = art / "final"
@@ -279,7 +279,7 @@ def run(interim: str, artifacts: str, cfg: dict | None = None, resume: bool = Fa
                     for m, v in (("training_pairs", len(model.train_u)),
                                  ("epochs", len(model.history) if w != "T1" else fixed)))
 
-    # T1 first: if it does not reproduce Day 6a, stop before spending GPU time on T0/T2.
+    # T1 first: if it does not reproduce the tuning run, stop before spending GPU time on T0/T2.
     t1 = load_t1(inter, items, dict(common, window="T1"), params, art,
                  cfg["final"]["t1_checkpoint"], final_dir)
     trained("T1", t1)
@@ -308,7 +308,7 @@ def run(interim: str, artifacts: str, cfg: dict | None = None, resume: bool = Fa
               f"ranker on the top-200/500 candidates; widen the ranker window "
               f"(split.ranker_frac_time); add ContentKNN candidates for cold items.")
 
-    print("\n=== T2: train only (no candidates and no metrics here; Day 8 makes them) ===")
+    print("\n=== T2: train only (no candidates and no metrics here; final_test.py makes them) ===")
     t2 = train_window("T2", inter, items, dict(common, verbose=False), params, final_dir, resume)
     trained("T2", t2)
     print(f"T2: {len(t2.train_u):,} training pairs, {len(t2.history)} epochs. "

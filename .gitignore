@@ -3,6 +3,7 @@ data/raw/*
 data/interim/*
 data/processed/*
 artifacts/*
+reports/run_log.md
 !**/.gitkeep
 # python
 __pycache__/

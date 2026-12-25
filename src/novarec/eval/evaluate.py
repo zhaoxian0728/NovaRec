@@ -1,4 +1,4 @@
-"""One evaluation entry point used by EVERY model (fairness, CLAUDE.md rule 2).
+"""One evaluation entry point used by EVERY model (so the comparison is fair).
 
 evaluate(recs, targets, slice_of_item, cfg) -> EvalResult with Recall@100, Recall@10, NDCG@10 for
 slices all / cold / longtail / warm (+ no_positive_history if present), with bootstrap CIs.

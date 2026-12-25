@@ -1,4 +1,4 @@
-"""Day 9c: latency benchmark script on the toy serving folder (no real data)."""
+"""Latency benchmark script on the toy serving folder (no real data)."""
 import csv
 import importlib.util
 
@@ -8,7 +8,7 @@ import pytest
 from novarec.config import ROOT
 from tests.serving import test_serving as ts
 
-toy = ts.toy   # Day 9a's toy serving folder fixture
+toy = ts.toy   # the toy serving folder fixture
 
 spec = importlib.util.spec_from_file_location("benchmark_latency",
                                               ROOT / "scripts" / "evaluation" / "benchmark_latency.py")

@@ -1,8 +1,8 @@
-"""Day 8b: scripts/evaluation/final_test.py on toy data (CPU, tiny models, bootstrap 50).
+"""scripts/evaluation/final_test.py on toy data (CPU, tiny models, bootstrap 50).
 
 One toy world is built per module: interactions in every window (also after T2), item features
-for T0/T1/T2, the Day 6a/6b Two-Tower checkpoints and candidates (train_windows.run), the Day 7b
-ranker run (val_ranker.csv) and the Day 8a rerank run (val_rerank.csv). Each test works on its
+for T0/T1/T2, the tuned and final Two-Tower checkpoints and candidates (train_windows.run), the
+ranker run (val_ranker.csv) and the rerank run (val_rerank.csv). Each test works on its
 own copy. One test user ("v00") has earlier likes only on an item WITHOUT metadata, so the models
 have no history for them and they get no candidates (a row of -1).
 """
@@ -119,7 +119,7 @@ def build_world(root: Path):
         mp.setattr(ft.rs, "choose_lambda", lambda rows, ndcg_b, keep=ft.rs.KEEP: (
             0.85, [dict(r, qualifies=r["lam"] == 0.85) for r in rows]))
         ft.rs.run(str(interim), str(art), dict(cfg), final_path=final, reports=str(rep))
-    (art / "mf.pt").write_bytes(b"day4 mf")
+    (art / "mf.pt").write_bytes(b"old mf")
     (art / "ablation").mkdir()
     (art / "ablation" / "keep.pt").write_bytes(b"abl")
 
@@ -145,7 +145,7 @@ def score(root, rerun=False):
 
 @pytest.fixture(scope="module")
 def worlds(tmp_path_factory):
-    """Three snapshots: base (Day 6b-8a done), rehearsed, prepared."""
+    """Three snapshots: base (all validation steps done), rehearsed, prepared."""
     base = tmp_path_factory.mktemp("base")
     build_world(base)
     rehearsed = tmp_path_factory.mktemp("rehearsed")
@@ -191,7 +191,7 @@ def test_full_flow_writes_every_output_and_keeps_protected_files(worlds, tmp_pat
     assert "REHEARSAL PASS" in text and "FAIL" not in text
     for s in ("A_two_tower", "B_ranker", "C_mmr_0.85", "D_mmr_0.85_rules"):
         assert f"{s} vs val_" in text
-    assert (root / "artifacts" / "mf.pt").read_bytes() == b"day4 mf"
+    assert (root / "artifacts" / "mf.pt").read_bytes() == b"old mf"
 
     prepare(root)
     man = json.loads((root / "artifacts" / "test" / "manifest.json").read_text())
@@ -219,9 +219,9 @@ def test_full_flow_writes_every_output_and_keeps_protected_files(worlds, tmp_pat
                 "diversity_diff_vs_B_lo", "diversity", "distinct_leaf", "cold_share", "coverage"):
         assert col in stg.columns
     assert list(crit["criterion"]) == [1, 2, 3, 4, 5]
-    assert set(crit["result"]) <= {"PASS", "FAIL", "checked on Day 9"}
-    assert crit.loc[crit["criterion"] == 3, "result"].item() == "checked on Day 9"
-    assert "paste into reports/notes.md" in text and out["notes"].startswith("## Day 8b")
+    assert set(crit["result"]) <= {"PASS", "FAIL", "measured separately"}
+    assert crit.loc[crit["criterion"] == 3, "result"].item() == "measured separately"
+    assert "--- summary ---" in text and out["notes"].startswith("## TEST results")
     assert protected(root) == before
 
 
@@ -428,7 +428,7 @@ def test_dirty_check_only_looks_at_src_scripts_configs(tmp_path):
     _git(repo, "init", "-q")
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "init")
-    (repo / "artifacts" / ".gitkeep").unlink()      # like the Drive symlink on Colab
+    (repo / "artifacts" / ".gitkeep").unlink()      # like a symlink to cloud storage
     commit, dirty = ft.git_state(repo)
     assert len(commit) == 40 and not dirty
     assert ft.resolve_commit(None, repo) == commit
@@ -534,7 +534,7 @@ def test_criterion_2():
 
 
 def test_criterion_3():
-    assert ft.criterion_3()["result"] == "checked on Day 9"
+    assert ft.criterion_3()["result"] == "measured separately"
 
 
 def test_criterion_4():

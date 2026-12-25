@@ -1,4 +1,4 @@
-"""Day 3: hand-computed toy examples. Write these BEFORE trusting any model number."""
+"""Hand-computed toy examples. Write these BEFORE trusting any model number."""
 import numpy as np
 import pytest
 
@@ -26,7 +26,7 @@ def test_ndcg_no_hit_is_zero():
     assert ndcg_at_k(np.array([9, 8, 7]), {1}, k=3) == 0.0
 
 
-# ---- Day 3 extra tests -------------------------------------------------------
+# ---- extra tests -------------------------------------------------------
 
 def test_empty_relevant_is_nan_not_zero():
     r = np.array([1, 2, 3])

@@ -1,4 +1,4 @@
-"""Day 9. FastAPI demo of the final NovaRec system (stage C, as of T2).
+"""FastAPI demo of the final NovaRec system (stage C, as of T2).
 
 Run (from the repo root, Windows):  .venv\\Scripts\\python.exe -m uvicorn novarec.serve.api:app
 then open http://127.0.0.1:8000/docs. (No --reload: it would load the files twice.)
@@ -30,7 +30,7 @@ from .pipeline import K_MAX, K_MIN, Pipeline, UnknownItemError, UnknownUserError
 log = logging.getLogger("novarec.api")
 ENV_DIR = "NOVAREC_SERVING_DIR"
 DEFAULT_DIR = ROOT / "artifacts" / "serving"
-HOW_TO = (f"Download serving_bundle.zip (made by notebooks/09_export_serving.ipynb) and unzip it "
+HOW_TO = (f"Download serving_bundle.zip (made by scripts/serving/export_serving.py) and unzip it "
           f"into artifacts/ so that artifacts/serving/settings.json exists, or set {ENV_DIR} to "
           f"the folder that holds the serving files. Then restart the server.")
 
@@ -197,7 +197,7 @@ def info(request: Request):
 
 @app.get("/demo_users", response_model=DemoUsers, summary="User ids to try",
          description="A few known user ids, taken from the parity users in the serving folder "
-                     "(test users whose top 10 was checked against the frozen Day 8 result).")
+                     "(test users whose top 10 was checked against the frozen test result).")
 def demo_users(n: int = Query(5, ge=1, le=50, description="How many ids, 1 to 50."),
                pipe: Pipeline = PIPE):
     return DemoUsers(users=pipe.parity_users[:n])

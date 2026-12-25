@@ -1,4 +1,4 @@
-"""Day 7b: xgb_ranker + scripts/ranking/run_ranker.py on toy data (CPU, candidates written directly)."""
+"""xgb_ranker + scripts/ranking/run_ranker.py on toy data (CPU, candidates written directly)."""
 import importlib.util
 import json
 from pathlib import Path
@@ -52,7 +52,7 @@ def toy_events(seed=0):
 
 def toy_candidates(inter, items, C, end, seed):
     """All unseen items with first_ts < end, ranked by a random Two-Tower score, for the users
-    with a positive in [C, end) (like Day 6b: only the window's evaluation users)."""
+    with a positive in [C, end) (as in train_windows.py: only the window's evaluation users)."""
     rng = np.random.default_rng(seed)
     ok = items.loc[items["first_ts"] < end, "item_id"].tolist()
     seen = inter[inter["ts"] < C].groupby("user_id")["item_id"].agg(set)

@@ -1,9 +1,9 @@
-"""Day 9. Call a RUNNING NovaRec API and print the answers in a readable way.
+"""Call a RUNNING NovaRec API and print the answers in a readable way.
 
 Start the server first (repo root, Windows):
     .venv\\Scripts\\python.exe -m uvicorn novarec.serve.api:app
 then, in a second terminal:
-    .venv\\Scripts\\python.exe scripts\\demo_requests.py
+    .venv\\Scripts\\python.exe scripts\\serving\\demo_requests.py
 
 It calls /health, /info, /demo_users, then /history and /recommend for the first demo user,
 and /similar for that user's first recommendation. It only reads; nothing is changed.

@@ -9,14 +9,14 @@ on the same fixed subset of validation users as run_two_tower.py):
                  the shared "unknown" vector so the model learns to lean on content; with no
                  content that is meaningless. So id_only differs from the hybrid in 2 settings.
 - content_only:  content + category only, no IDs. id_dropout does not apply (no IDs to drop).
-- hybrid_p03:    both on, id_dropout 0.3, logQ on. The REFERENCE: loaded from the Day 5a
+- hybrid_p03:    both on, id_dropout 0.3, logQ on. The REFERENCE: loaded from the run_two_tower.py
                  checkpoint artifacts/two_tower_T1.pt (read only, never retrained or written).
 - hybrid_p05:    both on, id_dropout 0.5, logQ on.
 - hybrid_nologq: both on, id_dropout 0.3, logQ off.
 Checkpoints: artifacts/ablation/{variant}/two_tower_T1[_last].pt. A finished variant is skipped
 (its best checkpoint is loaded); --resume continues an interrupted one from its _last.pt.
 Outputs: reports/val_ablation.csv, reports/figures/val_ablation.png.
-Validation window only. There is deliberately no option for the test window (CLAUDE.md rule 4).
+Validation window only. There is deliberately no option for the test window.
 """
 from __future__ import annotations
 
@@ -78,9 +78,9 @@ def fit_variant(name, inter, items, cutoffs, item_index, feats, cfg, artifacts, 
     if name == REFERENCE:
         main = Path(artifacts) / f"{CKPT}.pt"
         if not main.exists():
-            raise FileNotFoundError(f"{main} not found. Run scripts/retrieval/run_two_tower.py first "
-                                    f"(Day 5a); the ablation reuses it as {REFERENCE}.")
-        print(f"\n--- {name}: loading the Day 5a checkpoint {main} (not retrained) ---")
+            raise FileNotFoundError(f"{main} not found. Run scripts/retrieval/run_two_tower.py "
+                                    f"first; the ablation reuses it as {REFERENCE}.")
+        print(f"\n--- {name}: loading the run_two_tower.py checkpoint {main} (not retrained) ---")
         return TwoTower().fit(inter, items, ckpt_dir=artifacts, from_checkpoint=True, **common)
     folder = Path(artifacts) / "ablation" / name
     if is_finished(folder, params["epochs"]):

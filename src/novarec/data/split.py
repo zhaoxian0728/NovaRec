@@ -1,7 +1,7 @@
-"""Day 2. Leakage-safe chronological split with three global cutoffs T0 < T1 < T2.
+"""Leakage-safe chronological split with three global cutoffs T0 < T1 < T2.
 
 train = t < T1 ; val = [T1, T2) ; test = t >= T2 ; ranker label window for val = [T0, T1),
-for test = [T1, T2). See docs/04_data_and_split_spec.md.
+for test = [T1, T2). See docs/data-and-split.md.
 Validation trains before T1; the final test refits on train+val, so its cutoff is T2.
 
 Plain words:

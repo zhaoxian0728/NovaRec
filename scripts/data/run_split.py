@@ -1,4 +1,4 @@
-"""Build the split windows, write artifacts/cutoffs.json and print the report (Colab CPU).
+"""Build the split windows, write artifacts/cutoffs.json and print the report (CPU).
 
 Usage:  python scripts/data/run_split.py [--interim data/interim] [--artifacts artifacts]
 Reads ONLY the full outputs (fails clearly if only data/interim/sample/ exists).
@@ -15,7 +15,7 @@ from novarec.data import eda, split
 SLICES = eda.SLICES
 
 
-def run(interim: str, artifacts: str, notes: str = "reports/notes.md") -> bool:
+def run(interim: str, artifacts: str, notes: str = "reports/run_log.md") -> bool:
     cfg = load_config()
     sc = cfg["split"]
     lt = sc["longtail_max_train_interactions"]
@@ -72,7 +72,7 @@ def run(interim: str, artifacts: str, notes: str = "reports/notes.md") -> bool:
 
     cold_t, cold_v = int(table.loc["test", "users_cold"]), int(table.loc["validation", "users_cold"])
     eda.append_notes(
-        "## Day 2: split (full run)\n"
+        "## Split (full run)\n"
         f"- Cutoffs T0 {eda.to_date(cut['T0'])}, T1 {eda.to_date(cut['T1'])}, "
         f"T2 {eda.to_date(cut['T2'])}; written to artifacts/cutoffs.json.\n"
         f"- Rows: train {len(w['train']):,}, val {len(w['val']):,}, test {len(w['test']):,}.\n"
@@ -86,6 +86,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--artifacts", default="artifacts")
-    ap.add_argument("--notes", default="reports/notes.md")
+    ap.add_argument("--notes", default="reports/run_log.md")
     a = ap.parse_args()
     raise SystemExit(0 if run(a.interim, a.artifacts, a.notes) else 1)

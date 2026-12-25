@@ -85,7 +85,7 @@ def write_toy(tmp_path, inter=None):
 
 
 def setup(tmp_path, inter=None):
-    """Toy data, final.yaml, the Day 6a T1 checkpoint (2 epochs) and sentinel files."""
+    """Toy data, final.yaml, the tuned T1 checkpoint (2 epochs) and sentinel files."""
     cfg = base_cfg()
     interim, art = write_toy(tmp_path, inter)
     final_path = tmp_path / "final.yaml"
@@ -95,7 +95,7 @@ def setup(tmp_path, inter=None):
     TwoTower().fit(data[0], data[1], cutoffs=data[2], window="T1", item_index=data[3],
                    params=dict(merged["models"]["two_tower"], epochs=2), seed=cfg["seed"],
                    ckpt_dir=str(art / "tuning" / RUN), features_dir=data[4], verbose=False)
-    (art / "two_tower_T1.pt").write_bytes(b"day5a")
+    (art / "two_tower_T1.pt").write_bytes(b"first_run")
     (art / "mf.pt").write_bytes(b"mf")
     (art / "ablation").mkdir()
     (art / "ablation" / "keep.pt").write_bytes(b"abl")

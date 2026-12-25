@@ -6,7 +6,7 @@ artifacts/features/item_index.json and artifacts/features/T1/ (run run_split.py 
 run_features.py first). Fails clearly if only data/interim/sample/ exists.
 
 Validation window only: retriever cutoff C = T1, validation catalog. The test window is
-not run here (CLAUDE.md rule 4: test is run once, at the end).
+not run here (the test is run once, at the end).
 """
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def slice_table(res) -> pd.DataFrame:
 
 
 def notes_text(results: list[dict]) -> str:
-    lines = ["## Day 3d: Popularity baseline, real numbers (full data)"]
+    lines = ["## Popularity baseline (full data)"]
     for r in results:
         t, b = slice_table(r["res"]), r["beyond"]
         a, c = t.loc["all"], t.loc["cold"]
@@ -106,7 +106,7 @@ def notes_text(results: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(interim: str, artifacts: str, notes: str = "reports/notes.md",
+def run(interim: str, artifacts: str, notes: str = "reports/run_log.md",
         cfg: dict | None = None) -> list[dict]:
     cfg = cfg or load_config()
     inter, items = eda.load_full_outputs(interim)        # raises on sample-only data
@@ -128,6 +128,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--artifacts", default="artifacts")
-    ap.add_argument("--notes", default="reports/notes.md")
+    ap.add_argument("--notes", default="reports/run_log.md")
     a = ap.parse_args()
     run(a.interim, a.artifacts, a.notes)

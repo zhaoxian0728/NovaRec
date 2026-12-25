@@ -1,4 +1,4 @@
-"""Day 8. MMR + optional rules on the ranked top-100 -> final top-10.
+"""MMR + optional rules on the ranked top-100 -> final top-10.
 
 Plain words
 -----------

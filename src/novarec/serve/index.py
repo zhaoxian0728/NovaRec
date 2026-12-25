@@ -1,4 +1,4 @@
-"""Day 9. FAISS exact index over item tower vectors (cold items included).
+"""FAISS exact index over item tower vectors (cold items included).
 
 Plain words: FAISS is a library that finds the vectors with the largest dot product to a query
 vector. IndexFlatIP compares the query with EVERY stored vector ("flat" = no shortcuts, "IP" =

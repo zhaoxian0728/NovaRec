@@ -1,18 +1,18 @@
-"""Day 9a: export everything one request needs into artifacts/serving/ (+ serving_bundle.zip).
+"""Export everything one request needs into artifacts/serving/ (+ serving_bundle.zip).
 
-Usage (Colab, GPU runtime recommended, High-RAM):
+Usage (GPU and plenty of RAM recommended):
     python scripts/serving/export_serving.py [--interim data/interim] [--artifacts artifacts]
 
-Serves the final system of the Day 8 test (stage C) as of T2: the frozen Two-Tower
+Serves the final system of the test (stage C) as of T2: the frozen Two-Tower
 artifacts/final/two_tower_T2.pt -> the frozen ranker artifacts/test/ranker.json -> MMR at
 rerank.mmr_lambda (rules only if rerank.use_rules). Nothing is trained, tuned or scored here, and
 nothing in artifacts/test/ or artifacts/final/ is written. It prints counts only, never a metric.
 
 Plain words
 -----------
-* The laptop has no full data and should not load torch. So this script pre-computes every number
+* The serving machine has no full data and should not load torch. So this script pre-computes every number
   a request needs (user/item vectors, item and user features, histories, seen items) as compact
-  numpy files. The laptop pipeline (novarec.serve.pipeline) only looks numbers up.
+  numpy files. The live pipeline (novarec.serve.pipeline) only looks numbers up.
 * Item and user feature columns are made by build_ranker_table itself (the same code that made the
   frozen test features), so the values cannot drift from it.
 * parity file = 200 seeded test users with their frozen stage C top 10. scripts/serving/check_serving.py
@@ -78,14 +78,14 @@ def input_paths(interim, art, stage_c: str) -> dict:
 
 
 def check_inputs(paths: dict) -> None:
-    """Stop if an input file is missing or empty (Drive sometimes leaves 0-byte files)."""
+    """Stop if an input file is missing or empty (cloud storage can leave 0-byte files)."""
     for name, p in paths.items():
         p = Path(p)
         if not p.exists():
-            stop(f"{p} ({name}) is missing. Check that Google Drive is mounted and the file "
-                 f"was made by an earlier day.")
+            stop(f"{p} ({name}) is missing. Check that artifacts/ is complete and the file "
+                 f"was made by an earlier step.")
         if p.stat().st_size == 0:
-            stop(f"{p} ({name}) has 0 bytes. Google Drive probably did not finish uploading it; "
+            stop(f"{p} ({name}) has 0 bytes. The copy or upload probably did not finish; "
                  f"restore it (e.g. from its _last copy) before exporting.")
     print(f"Inputs: all {len(paths)} files exist and are non-empty.")
 

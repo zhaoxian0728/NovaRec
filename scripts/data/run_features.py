@@ -1,4 +1,4 @@
-"""Build item content features for T0, T1, T2 and print a plain-words report (Colab CPU).
+"""Build item content features for T0, T1, T2 and print a plain-words report (CPU).
 
 Usage:  python scripts/data/run_features.py [--interim data/interim] [--artifacts artifacts]
 Needs data/interim/items.parquet and artifacts/cutoffs.json (run scripts/data/run_split.py first).
@@ -24,7 +24,7 @@ def load_inputs(interim: str, artifacts: str):
         raise FileNotFoundError(
             f"Full items file not found: {items_p}. "
             + ("Only data/interim/sample/ exists here, and it must not be used. " if sample else "")
-            + "Run on Colab with Google Drive mounted so data/ points to your Drive copy.")
+            + "Run the full ETL first (python -m novarec.data.etl).")
     if not cut_p.exists():
         raise FileNotFoundError(f"{cut_p} not found. Run scripts/data/run_split.py first.")
     return pd.read_parquet(items_p), json.loads(cut_p.read_text())
@@ -43,7 +43,7 @@ def spot_check(res: dict, n: int = 5, k: int = 3, seed: int = 0) -> None:
             print(f"      near ({sims[j]:.2f}): {titles[j][:70]}")
 
 
-def run(interim: str, artifacts: str, notes: str = "reports/notes.md") -> None:
+def run(interim: str, artifacts: str, notes: str = "reports/run_log.md") -> None:
     cfg = load_config()
     items, cut = load_inputs(interim, artifacts)
     res = features.build_all_windows(items, cut, cfg, f"{artifacts}/features")
@@ -64,7 +64,7 @@ def run(interim: str, artifacts: str, notes: str = "reports/notes.md") -> None:
         lines.append(f"{w}: fit {s['n_fit']:,} items, vocab {s['vocab_size']:,}, variance kept "
                      f"{s['explained_variance']:.1%}, empty text {s['n_empty_text']:,}, "
                      f"cold with vector {cold_share:.1%}.")
-    eda.append_notes("## Day 2b: item features (full run)\n"
+    eda.append_notes("## Item features (full run)\n"
                      "- TF-IDF+SVD and category vocab refit per cutoff on items with global "
                      "first_ts < cutoff; saved to artifacts/features/{T0,T1,T2}.\n"
                      + "".join(f"- {line}\n" for line in lines), notes)
@@ -74,6 +74,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--artifacts", default="artifacts")
-    ap.add_argument("--notes", default="reports/notes.md")
+    ap.add_argument("--notes", default="reports/run_log.md")
     a = ap.parse_args()
     run(a.interim, a.artifacts, a.notes)

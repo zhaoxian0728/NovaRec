@@ -1,4 +1,4 @@
-"""Day 8a: scripts/ranking/run_rerank.py end to end on toy data (CPU). The Day 7b toy run makes
+"""scripts/ranking/run_rerank.py end to end on toy data (CPU). The toy ranker run makes
 ranked_T1.parquet and val_ranker.csv first."""
 import importlib.util
 from pathlib import Path
@@ -18,7 +18,7 @@ spec.loader.exec_module(rk)
 @pytest.fixture
 def ranked_run(tmp_path, capsys):
     cfg, interim, art, final = setup(tmp_path)
-    go(tmp_path, cfg, interim, art, final)              # Day 7b on toy data
+    go(tmp_path, cfg, interim, art, final)              # the ranker run on toy data
     capsys.readouterr()
     return cfg, interim, art, final, tmp_path / "reports"
 

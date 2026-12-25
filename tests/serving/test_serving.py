@@ -1,4 +1,4 @@
-"""Day 9a: FAISS index, live pipeline and export helpers on a tiny fake serving folder.
+"""FAISS index, live pipeline and export helpers on a tiny fake serving folder.
 
 The folder is written by scripts/serving/export_serving.py's own serving_arrays + write_bundle, so it
 has the real format. Vectors are random; interactions are a small toy world around T2 = 1000

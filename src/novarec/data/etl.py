@@ -1,11 +1,11 @@
-"""Day 1. Stream the raw JSONL files -> clean Parquet files.
+"""Stream the raw JSONL files -> clean Parquet files.
 
 Outputs (data/interim/, or data/interim/sample/ for sample runs):
   item_global_first_ts.parquet : item_id, first_ts   (earliest review of each item, ALL data)
   interactions.parquet : user_id, item_id(=parent_asin), ts (unix seconds), rating, verified, label
   items.parquet        : item_id, title, features, description, categories, main_category,
                          has_meta, first_ts (global), first_ts_window (earliest kept interaction)
-Rules: see docs/04_data_and_split_spec.md. No leakage-prone columns (average_rating, rating_number).
+Rules: see docs/data-and-split.md. No leakage-prone columns (average_rating, rating_number).
 
 How it stays small in memory (plain words):
   1. One pass over the reviews file. For every item we remember its earliest review time
@@ -42,7 +42,7 @@ ITEM_COLS = ["item_id", "title", "features", "description", "categories", "main_
 # Plausible review times (seconds): 1990-01-01 .. 2100-01-01. Anything else is a bad value.
 MIN_PLAUSIBLE_S = 631_152_000
 MAX_PLAUSIBLE_S = 4_102_444_800
-DEFAULT_NOTES = object()  # sentinel: "use reports/notes.md"
+DEFAULT_NOTES = object()  # sentinel: "use reports/run_log.md"
 
 
 # --------------------------------------------------------------------------- small helpers
@@ -295,7 +295,7 @@ def build_items(inter: pd.DataFrame, meta: pd.DataFrame, global_first: pd.Series
 def run(cfg: dict, sample_lines: int | None = None, resume: bool = False,
         keep_work: bool = False, raw_dir: Path | None = None, out_dir: Path | None = None,
         notes_path=DEFAULT_NOTES) -> dict:
-    """Run the whole ETL. Returns the summary numbers (also printed and saved to notes)."""
+    """Run the whole ETL. Returns the summary numbers (also printed and saved to the run log)."""
     d = cfg["data"]
     raw_dir = Path(raw_dir) if raw_dir else ROOT / cfg["paths"]["raw"]
     interim = ROOT / cfg["paths"]["interim"]
@@ -304,7 +304,7 @@ def run(cfg: dict, sample_lines: int | None = None, resume: bool = False,
     out_dir.mkdir(parents=True, exist_ok=True)
     work = out_dir / "_etl_work"
     if notes_path is DEFAULT_NOTES:
-        notes_path = ROOT / "reports" / "notes.md"
+        notes_path = ROOT / "reports" / "run_log.md"
 
     def raw_name(key):
         name = Path(d[key]).name

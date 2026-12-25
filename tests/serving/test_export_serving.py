@@ -1,7 +1,7 @@
-"""Day 9a: the real export_serving.export() + check_serving on the Day 8b toy world.
+"""The real export_serving.export() + check_serving on the toy world of test_final_test.py.
 
-The toy world (tests/test_final_test.py) is built up to final_test.py --prepare, so it holds a
-frozen Two-Tower, ranker, stage C lists and a manifest, like the real Drive. The export must
+The toy world (tests/evaluation/test_final_test.py) is built up to final_test.py --prepare, so it holds a
+frozen Two-Tower, ranker, stage C lists and a manifest, like a real run. The export must
 reproduce every frozen stage C list through the live pipeline and never touch artifacts/test/
 or artifacts/final/.
 """

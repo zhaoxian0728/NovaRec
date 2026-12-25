@@ -1,20 +1,20 @@
-"""Day 7b: train the XGBoost ranker on the T0 window and score it on VALIDATION (T1).
+"""Train the XGBoost ranker on the T0 window and score it on VALIDATION (T1).
 
 Usage:  python scripts/ranking/run_ranker.py [--interim data/interim] [--artifacts artifacts]
 Reads configs/final.yaml (merged on default.yaml), artifacts/candidates_T0.parquet and
-artifacts/candidates_T1.parquet (Day 6b), artifacts/features/{T0,T1}/content.npy and the full
+artifacts/candidates_T1.parquet (train_windows.py), artifacts/features/{T0,T1}/content.npy and the full
 data. Fails clearly on sample-only data or missing files.
 
 Training: T0 candidates, features as of T0 (T0 content), labels = positives in [T0, T1). Only
 users with >= 1 positive among their candidates can teach the ranker; the rest are dropped.
 Validation: T1 candidates, features as of T1 (T1 content), all validation users.
   Stage A = Two-Tower order. Stage B = the same items sorted by ranker score (ties: Two-Tower).
-There is deliberately no option for the test window (CLAUDE.md rule 4).
+There is deliberately no option for the test window.
 
 Outputs: reports/val_ranker.csv, reports/ranker_importance.csv,
 reports/figures/ranker_importance.png, artifacts/ranker_val.json (model),
 artifacts/ranker_val_features.json (feature names in order + settings),
-artifacts/ranked_T1.parquet (user_id, item_id, tt_rank, ranker_score, ranker_rank; Day 8).
+artifacts/ranked_T1.parquet (user_id, item_id, tt_rank, ranker_score, ranker_rank; for run_rerank.py).
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ from scripts.retrieval import run_mf_bpr as rm
 from scripts.retrieval import run_popularity as rp
 from scripts.retrieval import train_windows as tw
 
-EXPECTED_T0 = (2839, 35945)      # (users kept, T0 users) from the Day 6b candidate report
-SANITY_TOL = 1e-4                # stage A may differ from the 06a table by at most this
+EXPECTED_T0 = (2839, 35945)      # (users kept, T0 users) from reports/candidate_report.csv
+SANITY_TOL = 1e-4                # stage A may differ from the tuning table by at most this
 GAIN_WARN = 0.80                 # tt_score + rank above this share of total gain -> warning
 STAGE_A, STAGE_B = "A_two_tower", "B_ranker"
 WINDOW_CUT = {"ranker_A": "T0", "ranker_B": "T1"}   # ranker label window -> its feature cutoff
@@ -52,8 +52,8 @@ def candidate_paths(art: Path) -> dict:
     paths = {w: art / f"candidates_{w}.parquet" for w in ("T0", "T1")}
     for p in paths.values():
         if not p.exists():
-            raise FileNotFoundError(f"{p} not found. Run scripts/retrieval/train_windows.py (Day 6b, "
-                                    f"notebooks/06_three_windows.ipynb) first.")
+            raise FileNotFoundError(f"{p} not found. Run scripts/retrieval/train_windows.py "
+                                    "first.")
     return paths
 
 
@@ -118,7 +118,7 @@ def check_features(table: pd.DataFrame, name: str) -> None:
 def training_table(inter, items, cands, cutoffs, item_index, content, cfg,
                    expect_t0=EXPECTED_T0, window: str = "ranker_A") -> pd.DataFrame:
     """Ranker training table for users with >= 1 positive candidate. Default window ranker_A:
-    features as of T0, y from [T0, T1). Day 8 passes ranker_B (as of T1, y from [T1, T2))."""
+    features as of T0, y from [T0, T1). final_test.py passes ranker_B (as of T1, y from [T1, T2))."""
     C, lo, hi = split.eval_windows(cutoffs)[window]
     tg, _ = split.eval_targets(inter, items, C, lo, hi, cfg["split"]["longtail_max_train_interactions"])
     labels = tg[["user_id", "item_id"]].drop_duplicates()
@@ -130,8 +130,8 @@ def training_table(inter, items, cands, cutoffs, item_index, content, cfg,
           f"dropped {total - len(kept):,}." + (f" ({in_file:,} users in the candidate file.)"
                                                 if in_file != total else ""))
     if expect_t0 is not None and (len(kept), total) != tuple(expect_t0):
-        raise SystemExit(f"STOP: expected {expect_t0[0]:,} kept of {expect_t0[1]:,} (Day 6b "
-                         f"report), got {len(kept):,} of {total:,}. Tell the project owner.")
+        raise SystemExit(f"STOP: expected {expect_t0[0]:,} kept of {expect_t0[1]:,} (candidate "
+                         f"report), got {len(kept):,} of {total:,}. Check the checkpoint and the data.")
     cap = int(cfg["ranker"]["max_users"])
     if len(kept) > cap:
         kept = np.sort(np.random.default_rng(cfg["seed"]).choice(kept, cap, replace=False))
@@ -143,7 +143,7 @@ def training_table(inter, items, cands, cutoffs, item_index, content, cfg,
 
 def validation_table(inter, items, cands, cutoffs, item_index, content,
                      as_of: float | None = None) -> pd.DataFrame:
-    """Scoring table, no labels. Features as of T1 (default) or `as_of` (Day 8: T2)."""
+    """Scoring table, no labels. Features as of T1 (default) or `as_of` (final_test.py: T2)."""
     as_of = cutoffs["T1"] if as_of is None else as_of
     return build_ranker_table(cands, inter, items, as_of=as_of, content=content,
                               item_index=item_index)
@@ -163,9 +163,9 @@ def to_recs(ranked: pd.DataFrame, rank_col: str, user_ids, item_index, width: in
 
 # ---------------------------------------------------------------------- checks
 def check_stage_a(table: pd.DataFrame, tuning_csv: Path, run_name: str, stage: str = STAGE_A,
-                  label: str = "the 06a table") -> None:
+                  label: str = "the tuning table") -> None:
     """`stage` (default: A, Two-Tower order) must equal row `run_name` of a saved table
-    (default: the chosen 06a run): every metric, mean and CI."""
+    (default: the chosen tuning run): every metric, mean and CI."""
     df = pd.read_csv(tuning_csv)
     ref = df[df["model"] == run_name].set_index("slice")
     if ref.empty:
@@ -200,7 +200,7 @@ def criterion_4(diff: pd.DataFrame, k: int, where: str = "validation") -> dict:
     up = bool(d.loc["all", "ci_lo"] > 0)
     cold_drop = bool(d.loc["cold", "ci_hi"] < 0)
     holds = up and not cold_drop
-    print(f"\nCriterion 4 (docs/01) on {where}: overall NDCG@{k} paired CI "
+    print(f"\nCriterion 4 (docs/evaluation.md) on {where}: overall NDCG@{k} paired CI "
           f"[{d.loc['all', 'ci_lo']:+.4f}, {d.loc['all', 'ci_hi']:+.4f}] is "
           f"{'above 0' if up else 'NOT above 0'}; cold NDCG@{k} paired CI "
           f"[{d.loc['cold', 'ci_lo']:+.4f}, {d.loc['cold', 'ci_hi']:+.4f}] "
@@ -246,7 +246,7 @@ def val_table(table, diff, beyond) -> pd.DataFrame:
 # ---------------------------------------------------------------------- main
 def run(interim: str, artifacts: str, cfg: dict | None = None, final_path=tw.FINAL_YAML,
         tuning_csv="auto", expect_t0=EXPECTED_T0, reports: str = "reports") -> dict:
-    """tuning_csv: 06a table path, 'auto' to look for it, None to skip (tests).
+    """tuning_csv: tuning table path, 'auto' to look for it, None to skip (tests).
     expect_t0: (kept, total) T0 users to insist on, None to skip (tests)."""
     art, rep = Path(artifacts), Path(reports)
     cand_p = candidate_paths(art)

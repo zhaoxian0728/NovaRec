@@ -6,7 +6,7 @@ Usage:  python scripts/retrieval/run_two_tower.py [--resume] [--config configs/d
 validation users, then evaluate all validation users and save reports/val_two_tower.csv.
 MF+BPR is not retrained: its best checkpoint artifacts/mf.pt (from run_mf_bpr.py) is loaded.
 --window T0 / T2: train only (all epochs, no early stopping) and save two_tower_{window}.pt for
-later days. Evaluation runs only for T1. The test window is never evaluated here (CLAUDE.md rule 4).
+later steps. Evaluation runs only for T1. The test window is never evaluated here.
 Checkpoints: artifacts/two_tower_{window}_last.pt (every epoch), two_tower_{window}.pt (best).
 """
 from __future__ import annotations
@@ -41,8 +41,8 @@ def run(interim: str, artifacts: str, out_csv: str = "reports/val_two_tower.csv"
 
     mf_path = Path(artifacts) / "mf.pt"
     if not mf_path.exists():
-        raise FileNotFoundError(f"{mf_path} not found. Run scripts/retrieval/run_mf_bpr.py first "
-                                f"(Day 4); this script reuses its best checkpoint.")
+        raise FileNotFoundError(f"{mf_path} not found. Run scripts/retrieval/run_mf_bpr.py "
+                                f"first; this script reuses its best checkpoint.")
     prep = rm.validation_prep(inter, items, item_index, cutoffs, cfg)
     tt = TwoTower().fit(inter, items, eval_fn=rm.make_eval_fn(prep, cfg), **common)
 

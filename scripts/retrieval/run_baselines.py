@@ -4,7 +4,7 @@ Usage:  python scripts/retrieval/run_baselines.py [--interim data/interim] [--ar
 Needs the same inputs as run_popularity.py (full data; fails clearly on sample-only data).
 
 Validation window only: retriever cutoff C = T1, validation catalog. There is deliberately no
-option for the test window (CLAUDE.md rule 4: test is run once, at the end).
+option for the test window (the test is run once, at the end).
 """
 from __future__ import annotations
 

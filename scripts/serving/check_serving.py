@@ -1,7 +1,7 @@
-"""Day 9a: replay the 200 parity users through the live pipeline and compare with stage C.
+"""Replay the 200 parity users through the live pipeline and compare with stage C.
 
 Usage:  python scripts/serving/check_serving.py [--serving artifacts/serving]
-Runs on Colab right after the export and again on the laptop after unzipping the bundle.
+Run it right after the export, and again on the serving machine after unzipping the bundle.
 
 PASS if at least 198 of 200 users get exactly the frozen top 10 in the same order. Tiny float
 differences (GPU vs CPU, xgboost/numpy builds) can swap two near-tied items, so 2 users may differ.

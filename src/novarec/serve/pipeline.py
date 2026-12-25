@@ -1,6 +1,6 @@
-"""Day 9. Three-stage pipeline for ONE request: retrieve (FAISS) -> rank (XGBoost) -> re-rank (MMR).
+"""Three-stage pipeline for ONE request: retrieve (FAISS) -> rank (XGBoost) -> re-rank (MMR).
 
-It serves the final system of the Day 8 test (stage C) as of T2, from the files that
+It serves the final system of the test (stage C) as of T2, from the files that
 scripts/serving/export_serving.py wrote to artifacts/serving/. Everything is loaded once in
 Pipeline(serving_dir); a request then uses numpy lookups only (no pandas, no torch).
 

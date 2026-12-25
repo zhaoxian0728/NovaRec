@@ -1,4 +1,4 @@
-"""Day 3. Full-catalog Recall@K and NDCG@K (binary relevance), per user.
+"""Full-catalog Recall@K and NDCG@K (binary relevance), per user.
 
 Rules shared by every function here:
 - Entries equal to -1 are padding (the Popularity model pads short lists). Never a hit.

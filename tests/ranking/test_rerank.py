@@ -1,4 +1,4 @@
-"""Day 8a: MMR (one user + batch), full_order, apply_rules and the lambda/rules choice (toy)."""
+"""MMR (one user + batch), full_order, apply_rules and the lambda/rules choice (toy)."""
 import importlib.util
 from pathlib import Path
 

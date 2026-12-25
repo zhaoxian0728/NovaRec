@@ -37,7 +37,7 @@ def md5(p):
 
 
 def setup_main(tmp_path, cfg):
-    """Toy data + the Day 5a main checkpoint (hybrid_p03) + a sentinel mf.pt."""
+    """Toy data + the main checkpoint (hybrid_p03) + a sentinel mf.pt."""
     interim, art = trp.write_toy(tmp_path)
     inter, items, cutoffs, item_index, feats = rm.load_inputs(str(interim), str(art))
     prep = rm.validation_prep(inter, items, item_index, cutoffs, cfg)

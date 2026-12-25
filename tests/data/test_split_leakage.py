@@ -1,4 +1,4 @@
-"""Day 2: the split must never let the future leak into the past. Toy data only."""
+"""The split must never let the future leak into the past. Toy data only."""
 import pandas as pd
 import pytest
 

@@ -1,4 +1,4 @@
-"""Day 8b: the final TEST, scored once. Three modes, one shared pipeline.
+"""The final TEST, scored once. Three modes, one shared pipeline.
 
 Usage:  python scripts/evaluation/final_test.py --rehearse | --prepare | --score [--i-know-this-is-the-test]
                                      [--interim data/interim] [--artifacts artifacts]
@@ -15,7 +15,7 @@ Plain words
   settings, input files). A piece is reused only if its fingerprint is the same.
 
 Pipeline (only the window changes):
-  1. ranker: Day 7b procedure (users with >= 1 positive among their 100 candidates, seeded 10%
+  1. ranker: the run_ranker.py procedure (users with >= 1 positive among their 100 candidates, seeded 10%
      user hold-out, early stopping, final.yaml params);
   2. retrievers, top 100, seen removed, full eligible catalog: Popularity, ContentKNN, MF+BPR
      (exactly final.mf_fixed_epochs epochs, no early stopping, last weights, resumable) and the
@@ -66,7 +66,7 @@ RETRIEVERS = ("Popularity", "ContentKNN", "MFBPR", "TwoTower")
 STAGE_A, STAGE_B = rr.STAGE_A, rr.STAGE_B
 SLICES4 = ("all", "cold", "longtail", "warm")
 
-# Known validation numbers (reports/notes.md, Days 3f, 4 and 6a) and their tolerances.
+# Known validation numbers (from the validation runs) and their tolerances.
 KNOWN_R100 = {"Popularity": (0.0279, 0.0, 0.0, 0.0530),
               "ContentKNN": (0.0146, 0.0227, 0.0141, 0.0118),
               "TwoTower": (0.0495, 0.0096, 0.0022, 0.0922)}
@@ -75,7 +75,7 @@ MF_KNOWN = {"all": (0.0169, 0.002), "warm": (0.0326, 0.004)}   # (value, toleran
 TOL_A, TOL_BCD = 1e-4, 3e-4      # stage A is exact; B/C/D allow small xgboost differences
 REHEARSAL_CAND_MAX_DIFF = 0.01   # share of users whose old T1 candidates may differ (GPU rounding)
 EXPECTED_KEPT = {"rehearse": (2839, 35945), "test": (3371, 43584)}   # ranker users kept / total
-EXPECTED_TEST_USERS, EXPECTED_TEST_COLD_USERS = 10_174, 1_625         # Day 2 split numbers
+EXPECTED_TEST_USERS, EXPECTED_TEST_COLD_USERS = 10_174, 1_625         # from run_split.py
 
 WINDOWS = {   # the ONLY difference between rehearsal and test
     "rehearse": {"ranker_cands": "candidates_T0.parquet", "label_window": "ranker_A",
@@ -121,7 +121,7 @@ def silenced(on: bool):
 
 def git_state(repo=ROOT) -> tuple[str, bool]:
     """(commit, dirty). dirty = uncommitted changes to TRACKED files in src/, scripts/ or
-    configs/ (data/ and artifacts/ are Drive symlinks on Colab, so they are not checked)."""
+    configs/ (data/ and artifacts/ can be symlinks to cloud storage, so they are not checked)."""
     def git(*a):
         return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True,
                               check=True).stdout.strip()
@@ -189,7 +189,7 @@ def load_two_tower(inter, items, cutoffs, cut, item_index, cfg, art: Path, feats
     params = dict(cfg["models"]["two_tower"], epochs=int(cfg["final"]["fixed_epochs"]))
     path = art / "final" / f"two_tower_{cut}.pt"
     if not path.exists():
-        raise FileNotFoundError(f"{path} not found. Run scripts/retrieval/train_windows.py (Day 6b).")
+        raise FileNotFoundError(f"{path} not found. Run scripts/retrieval/train_windows.py.")
     model = TwoTower().fit(inter, items, cutoffs=cutoffs, window=cut, item_index=item_index,
                            params=params, seed=cfg["seed"], ckpt_dir=art / "final",
                            from_checkpoint=True, features_dir=feats, verbose=verbose)
@@ -340,7 +340,7 @@ def build(mode: str, interim: str, artifacts: str, cfg: dict, final_path, commit
     if mode == "test" and expect and (len(users), n_cold_users) != (EXPECTED_TEST_USERS,
                                                                      EXPECTED_TEST_COLD_USERS):
         stop(f"expected {EXPECTED_TEST_USERS:,} test users and {EXPECTED_TEST_COLD_USERS:,} with "
-             f"a cold target (Day 2 split), got {len(users):,} and {n_cold_users:,}.")
+             f"a cold target (run_split.py), got {len(users):,} and {n_cold_users:,}.")
     users_p = out / "users.json"
     if is_fresh(users_p, fp):
         if json.loads(users_p.read_text()) != list(users):
@@ -523,7 +523,7 @@ def known_checks(table: pd.DataFrame) -> list:
     return bad
 
 
-# ---------------------------------------------------------------------- criteria (docs/01 s.6)
+# ---------------------------------------------------------------------- criteria (docs/evaluation.md)
 def _verdict(ok: bool) -> str:
     return "PASS" if ok else "FAIL"
 
@@ -551,8 +551,8 @@ def criterion_2(tt: tuple, mf: tuple, keep: float = 0.95) -> dict:
 
 
 def criterion_3() -> dict:
-    return {"criterion": 3, "result": "checked on Day 9",
-            "detail": "p95 API latency < 50 ms on CPU: checked on Day 9, not here"}
+    return {"criterion": 3, "result": "measured separately",
+            "detail": "p95 API latency < 50 ms on CPU: measured separately, see latency.csv"}
 
 
 def criterion_4(diff_b_a: pd.DataFrame, k: int) -> dict:
@@ -662,7 +662,7 @@ def rehearse(interim: str, artifacts: str, cfg: dict | None = None, final_path=t
         bad += compare_means(table, pd.read_csv(ref_rerank), s, TOL_BCD, ref_rerank.name)
     if bad:
         stop(f"the rehearsal does not reproduce validation ({len(bad)} mismatches): "
-             + "; ".join(bad[:20]) + ". rehearsal_ok.json was NOT written. Tell the project owner.")
+             + "; ".join(bad[:20]) + ". rehearsal_ok.json was NOT written. Check the checkpoint and the data.")
     ok = {"date": now(), "commit": commit, "final_yaml_sha256": sha256(final_path)}
     ok_p.write_text(json.dumps(ok, indent=2))
     print(f"\nREHEARSAL PASS. Wrote {ok_p}.")
@@ -799,11 +799,11 @@ def score(interim: str, artifacts: str, cfg: dict | None = None, final_path=tw.F
             criterion_5(mean_of(table, sc, "all", f"NDCG@{k}"),
                         mean_of(table, STAGE_B, "all", f"NDCG@{k}"), div_cb)]
     crit_df = pd.DataFrame(crit)
-    print("\n=== Success criteria (docs/01 section 6), reported as they are ===")
+    print("\n=== Success criteria (docs/evaluation.md), reported as they are ===")
     for c in crit:
         print(f"  Criterion {c['criterion']}: {c['result']}. {c['detail']}")
 
-    # Save, copy to Drive, then mark the test as done.
+    # Save, copy to artifacts/results/, then mark the test as done.
     paths = {}
     for name in OUTPUTS:
         stem, ext = name.rsplit(".", 1)
@@ -829,7 +829,7 @@ def score(interim: str, artifacts: str, cfg: dict | None = None, final_path=tw.F
     print(f"Wrote {done_out}.")
     block = notes_block(run_date, man["commit"], score_commit, table, crit, div_cb, sc, k_ret, k,
                         bool(suffix))
-    print("\n--- paste into reports/notes.md ---\n" + block)
+    print("\n--- summary ---\n" + block)
     return {"retrieval": ret, "stages": stg, "criteria": crit_df, "table": table,
             "done": done, "notes": block, "paths": paths}
 
@@ -839,7 +839,7 @@ def notes_block(date, prep_commit, score_commit, table, crit, div_cb, sc, k_ret,
         return " / ".join(f"{mean_of(table, model, s, f'Recall@{k_ret}'):.4f}" for s in SLICES4)
     n = {s: int(table[(table["model"] == "TwoTower") & (table["slice"] == s)]["n_users"].iloc[0])
          for s in SLICES4}
-    lines = [f"## Day 8b: TEST results{' (RERUN)' if rerun else ''} ({date[:10]})",
+    lines = [f"## TEST results{' (RERUN)' if rerun else ''} ({date[:10]})",
              (f"- Run {date}; lists prepared at commit {prep_commit[:12]}, scored at "
               f"{score_commit[:12]}. Users: all {n['all']:,}, cold {n['cold']:,}, long-tail "
               f"{n['longtail']:,}, warm {n['warm']:,}."),
@@ -855,7 +855,7 @@ def notes_block(date, prep_commit, score_commit, table, crit, div_cb, sc, k_ret,
 
 # ---------------------------------------------------------------------- CLI
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Day 8b final test: --rehearse, --prepare, --score.")
+    ap = argparse.ArgumentParser(description="Final test: --rehearse, --prepare, --score.")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--rehearse", action="store_true", help="validation run; can be repeated")
     g.add_argument("--prepare", action="store_true", help="build and freeze the test lists")

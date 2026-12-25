@@ -1,4 +1,4 @@
-"""Day 1 EDA helpers: counts, cutoffs preview, cold / long-tail / warm counts, definition checks.
+"""Helpers for exploring the data (EDA): counts, cutoffs preview, cold / long-tail / warm counts, definition checks.
 
 Plain words:
 - positive      = an interaction with label == 1 (rating >= 4, verified if configured).
@@ -36,10 +36,10 @@ def load_full_outputs(interim_dir: str | Path = "data/interim"):
         found_sample = (d / "sample" / "interactions.parquet").exists()
         raise FileNotFoundError(
             f"Full-run outputs not found in {d}/ (need interactions.parquet and items.parquet). "
-            + ("Only data/interim/sample/ exists here, and this notebook must not use it. "
+            + ("Only data/interim/sample/ exists here, and it must not be used. "
                if found_sample else "")
-            + "Run the full ETL (python -m novarec.data.etl) on Colab, or make sure Google "
-              "Drive is mounted so data/ points to your Drive copy."
+            + "Run the full ETL (python -m novarec.data.etl) or make sure that "
+              "data/ points to the full files."
         )
     return pd.read_parquet(inter_p), pd.read_parquet(items_p)
 
@@ -201,7 +201,7 @@ def earliest_raw_timestamps(jsonl_path: str | Path, item_ids, divisor: int = 100
     path = Path(jsonl_path)
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found. The full raw file (~9 GB) is only on Colab/Drive, so this "
+            f"{path} not found. The full raw file (~9 GB) is not here, so this "
             "independent check can only run there.")
     want = set(item_ids)
     best: dict = {}
@@ -235,7 +235,7 @@ def findings_markdown(ov: dict, dates: tuple, cutoffs: dict, table: pd.DataFrame
                       checks: list, sweep: pd.DataFrame | None, no_hist_items: dict) -> str:
     n_cold_test = int(table.loc["test", "users_cold"])
     lines = [
-        "## Day 1c: EDA (full run)",
+        "## EDA (full run)",
         (f"- Data: {ov['users']:,} users, {ov['items']:,} items, {ov['positives']:,} positives, "
          f"sparsity {ov['sparsity']:.6f}; dates {dates[0]} .. {dates[1]}. "
          "No users were subsampled, so counts cover ALL users with >= 3 positives in the window."),
@@ -258,7 +258,7 @@ def findings_markdown(ov: dict, dates: tuple, cutoffs: dict, table: pd.DataFrame
     return "\n".join(lines) + "\n"
 
 
-def append_notes(text: str, path: str | Path = "reports/notes.md") -> None:
+def append_notes(text: str, path: str | Path = "reports/run_log.md") -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:

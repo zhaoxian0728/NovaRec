@@ -1,4 +1,4 @@
-"""scripts/retrieval/run_popularity.py on toy data (no real files, notes go to tmp_path)."""
+"""scripts/retrieval/run_popularity.py on toy data (no real files, the log goes to tmp_path)."""
 import importlib.util
 import json
 from pathlib import Path

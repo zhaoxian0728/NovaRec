@@ -31,7 +31,7 @@ def cfg2():
 def test_flow_on_toy_data(tmp_path, capsys):
     interim, art = trp.write_toy(tmp_path)
     cfg = cfg2()
-    rm.run(str(interim), str(art), str(tmp_path / "mf.csv"), cfg)          # Day 4: makes mf.pt
+    rm.run(str(interim), str(art), str(tmp_path / "mf.csv"), cfg)          # makes mf.pt
     out = tmp_path / "val.csv"
     res = rt.run(str(interim), str(art), str(out), cfg)
     assert {r["name"] for r in res["results"].values()} == {"validation"}

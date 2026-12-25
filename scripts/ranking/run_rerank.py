@@ -1,7 +1,7 @@
-"""Day 8a: MMR re-ranker + rules on VALIDATION (T1). Nothing is retrained.
+"""MMR re-ranker + rules on VALIDATION (T1). Nothing is retrained.
 
 Usage:  python scripts/ranking/run_rerank.py [--interim data/interim] [--artifacts artifacts]
-Reads configs/final.yaml (merged on default.yaml), artifacts/ranked_T1.parquet (Day 7b),
+Reads configs/final.yaml (merged on default.yaml), artifacts/ranked_T1.parquet (run_ranker.py),
 artifacts/features/T1/{content.npy, categories.npz}, artifacts/features/item_index.json, the
 full interim data, artifacts/cutoffs.json and reports/val_ranker.csv (or its copy in
 artifacts/results/). Fails clearly if one is missing.
@@ -12,7 +12,7 @@ Stages (same users, same 100 candidates each):
 Each stage keeps all 100 items: its new top 10, then the rest in ranker order.
 The lambda / rules choice follows a rule fixed before any numbers were seen (choose_lambda,
 choose_rules). The script PRINTS the block for configs/final.yaml; it never writes it.
-There is deliberately no option for the test window (CLAUDE.md rule 4).
+There is deliberately no option for the test window.
 
 Outputs: reports/val_rerank.csv, reports/figures/val_rerank.png.
 """
@@ -39,7 +39,7 @@ from scripts.retrieval import run_mf_bpr as rm
 from scripts.retrieval import run_popularity as rp
 from scripts.retrieval import train_windows as tw
 
-LAMBDAS = (0.7, 0.85, 1.0)     # docs/02; fixed before seeing numbers. 1.0 = MMR off
+LAMBDAS = (0.7, 0.85, 1.0)     # fixed before seeing numbers. 1.0 = MMR off
 KEEP = 0.98                    # criterion 5: lose at most 2% (relative) of stage B's NDCG@10
 MMR_CHECK_USERS = 200          # real users on which the batch MMR is compared with the 1-user one
 MMR_CHECK_MAX_DIFF = 2         # more differing users than this (1% of 200) -> stop
@@ -57,11 +57,11 @@ def stage_d(lam: float) -> str:
 
 # ---------------------------------------------------------------------- inputs
 def input_paths(art: Path, rep: Path) -> dict:
-    """Every Day 8a input file, checked before anything big is loaded."""
+    """Every input file, checked before anything big is loaded."""
     ranked = art / "ranked_T1.parquet"
     if not ranked.exists():
-        raise FileNotFoundError(f"{ranked} not found. Run scripts/ranking/run_ranker.py (Day 7b, "
-                                f"notebooks/07_ranker.ipynb) first.")
+        raise FileNotFoundError(f"{ranked} not found. Run scripts/ranking/run_ranker.py "
+                                "first.")
     for f in ("content.npy", "categories.npz"):
         p = art / "features" / "T1" / f
         if not p.exists():
@@ -70,7 +70,7 @@ def input_paths(art: Path, rep: Path) -> dict:
         if p.exists():
             return {"ranked": ranked, "val_ranker": p}
     raise FileNotFoundError(f"val_ranker.csv not found in {rep} or {art / 'results'}. Run "
-                            f"scripts/ranking/run_ranker.py (Day 7b) first; the sanity check needs it.")
+                            f"scripts/ranking/run_ranker.py first; the sanity check needs it.")
 
 
 def score_matrix(ranked: pd.DataFrame, user_ids, width: int) -> np.ndarray:
@@ -150,7 +150,7 @@ def check_lambda_one(rec_c1: np.ndarray, rec_b: np.ndarray) -> None:
 
 
 def check_beyond(beyond: dict, val_csv: Path) -> None:
-    """Stages A and B: top-10 beyond-accuracy numbers equal the Day 7b table."""
+    """Stages A and B: top-10 beyond-accuracy numbers equal the val_ranker.csv table."""
     ref = pd.read_csv(val_csv)
     ref = ref[ref["slice"] == "all"].set_index("model")
     bad = [f"{s} {key} {beyond[s][key]:.6f} vs {ref.loc[s, key]:.6f}"
@@ -351,7 +351,7 @@ def run(interim: str, artifacts: str, cfg: dict | None = None, final_path=tw.FIN
                                 results[STAGE_B]["res"], k_ret, names=(s, STAGE_B))
     check_cap(recs[sd], leaf, filled, cap, k, counts)
 
-    # Table + paired differences (printed), then the A/B check against Day 7b.
+    # Table + paired differences (printed), then the A/B check against val_ranker.csv.
     out_csv = rep / "val_rerank.csv"
     pairs = [(stage_c(lam), STAGE_B) for lam in LAMBDAS] + [(sd, sc), (sd, STAGE_B)]
     table = rb.report(results, pairs, str(out_csv), diff_metrics=[f"Recall@{k}", f"NDCG@{k}"])
