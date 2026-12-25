@@ -1,4 +1,4 @@
-# data & artifacts (big; live in Google Drive / Kaggle datasets, not git)
+# data, models and run logs (too big for git, or made by the scripts)
 data/raw/*
 data/interim/*
 data/processed/*
@@ -17,7 +17,6 @@ venv/
 .ipynb_checkpoints/
 # secrets / env
 .env
-kaggle.json
 # os / editor
 .DS_Store
 .vscode/*.log

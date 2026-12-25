@@ -1,6 +1,6 @@
 # Methods
 
-The formulas follow the code, which sometimes differs from the textbook. Settings come from `configs/default.yaml`, with `configs/final.yaml` on top. Results are test results unless marked "validation". Paths are inside `src/novarec/`.
+The formulas follow the code, which sometimes differs from the textbook. Settings come from `configs/default.yaml`, with `configs/final.yaml` on top. Results are test results unless marked "validation". Paths are inside [`src/novarec/`](../src/novarec).
 
 A **like** is a 4 or 5 star review. A **cold** item had no review from anyone before the cutoff date. A **warm** item had more than 5 likes.
 

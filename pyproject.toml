@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "novarec"
-version = "0.1.0"
+version = "1.0.0"
 description = "Recommends new products with no purchase history by learning from their text, then ranks and diversifies the results. Built on Amazon Sports & Outdoors reviews."
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "numpy", "pandas", "pyarrow", "scipy", "scikit-learn", "pyyaml", "tqdm",
@@ -14,7 +15,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "jupyter", "ipykernel", "matplotlib"]
-stretch = ["sentence-transformers", "lightgbm"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

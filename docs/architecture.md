@@ -1,4 +1,6 @@
-# 02 · Architecture
+# Architecture
+
+How the parts fit together. The formulas are in [methods.md](methods.md).
 
 ## Pipeline
 ```
@@ -18,17 +20,19 @@ Raw reviews+meta ─► ETL (stream, filter, join on parent_asin) ─► Time sp
 ```
 Ranking and re-ranking only **re-order** the Two-Tower's top-100, so Recall@100 never changes after Stage 1; they are scored on top-10 quality.
 
-## Repo ↔ pipeline map
-| Pipeline part | Code |
-|---|---|
-| Download / ETL | `src/novarec/data/download.py`, `etl.py` |
-| Split + slices | `data/split.py` |
-| Item features | `data/features.py` |
-| Retrievers | `models/{popularity,mf_bpr,content_knn,two_tower}.py` |
-| Metrics, CIs, diversity | `eval/` |
-| Ranker | `ranking/features.py`, `ranking/xgb_ranker.py` |
-| Re-ranker | `rerank/mmr.py` |
-| Serving | `serve/{index,pipeline,api}.py` |
+## Where each part lives
+Paths in the middle column are inside `src/novarec/`.
+
+| Pipeline part | Code | Script that runs it |
+|---|---|---|
+| Download / ETL | `data/download.py`, `data/etl.py` | run them directly with `python -m` |
+| Split + slices | `data/split.py` | `scripts/data/run_split.py` |
+| Item features | `data/features.py` | `scripts/data/run_features.py` |
+| Retrievers | `models/{popularity,mf_bpr,content_knn,two_tower}.py` | `scripts/retrieval/` |
+| Metrics, CIs, diversity | `eval/` | `scripts/evaluation/final_test.py` |
+| Ranker | `ranking/features.py`, `ranking/xgb_ranker.py` | `scripts/ranking/run_ranker.py` |
+| Re-ranker | `rerank/mmr.py` | `scripts/ranking/run_rerank.py` |
+| Serving | `serve/{index,pipeline,api}.py` | `scripts/serving/` |
 
 ## Models (math in plain words)
 - **Popularity**: `s(u,i) = #train positives of i`. Bestsellers for all. Zero on cold items.
@@ -61,7 +65,17 @@ MMR greedy: `i* = argmax_{i∉S} [ λ·ŝ_i − (1−λ)·max_{j∈S} cos(c_i,c_
 So the Two-Tower is trained 3×: t<T0, t<T1, t<T2 (same settings).
 
 ## Serving request flow
-`/recommend?user_id=` → look up the user's vector → FAISS exact top-(100+m), m = number of seen items → drop seen → features + XGBoost re-sort → MMR (rules off) → top-K with titles. User and item tower vectors (cold items included) are computed offline by `scripts/export_serving.py`, so serving needs no PyTorch. Latency reported per stage (p50/p95).
+`/recommend?user_id=` → look up the user's vector → FAISS exact top-(100+m), m = number of seen items → drop seen → features + XGBoost re-sort → MMR (rules off) → top-K with titles. User and item tower vectors (cold items included) are computed offline by `scripts/serving/export_serving.py`, so serving needs no PyTorch. Latency reported per stage (p50/p95).
 
-## Artifacts (written under `artifacts/`, synced to Drive)
-`cutoffs.json`, `features/item_index.json`, `features/{T0,T1,T2}/content.npy`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet` (Day 6), `ranker_val.json`, `test/` (Day 8: `candidates_T2.parquet`, `ranker.json`, the frozen lists and `manifest.json`), `serving/` + `serving_bundle.zip` (Day 9), `results/` (Drive copies of the CSVs in `reports/`). The FAISS index is built in memory when the API starts, so it has no file. `interactions.parquet` and `items.parquet` are in `data/interim/`.
+## Artifacts (written under `artifacts/`, not in git)
+`cutoffs.json`, `features/item_index.json`, `features/{T0,T1,T2}/content.npy`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet`, `ranker_val.json`, `test/` (`candidates_T2.parquet`, `ranker.json`, the frozen lists and `manifest.json`), `serving/` + `serving_bundle.zip`, `results/` (copies of the CSVs in `reports/`). The FAISS index is built in memory when the API starts, so it has no file. `interactions.parquet` and `items.parquet` are in `data/interim/`.
+
+## Design choices
+| Choice | Why |
+|---|---|
+| Three stages instead of one model | A fast first stage can search 300,656 products. The slower ranker then only has to look at 100. |
+| Split by time, not at random | A random split would let the model learn from reviews written after the ones it is tested on. |
+| "New" means no review by anyone, in all years | About 71% of the products were first reviewed before the 3-year window. Counting only the window would wrongly call old products new. |
+| Rank against the full catalog | Scoring against a small sample of products makes results look better than they are. |
+| Everything a request needs is computed in advance | The API needs no PyTorch and no GPU, and answers in about 10 ms. |
+| Exact FAISS search | It takes about 3 ms on this catalog, so an approximate index was not needed. |

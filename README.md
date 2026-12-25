@@ -47,7 +47,7 @@ flowchart TD
 - **XGBoost ranker:** re-sorts the 100 using 13 clues, such as recent popularity and product age, to put better items first.
 - **MMR (Maximal Marginal Relevance):** avoids filling the top 10 with near-identical products.
 - **API:** FastAPI serves the result, and FAISS does the fast vector search.
-- **More detail:** [METHODS.md](METHODS.md) explains each method, with its formula and what happened.
+- **More detail:** [docs/methods.md](docs/methods.md) explains each method, with its formula and what happened. [docs/architecture.md](docs/architecture.md) shows how the parts fit together.
 
 ## 📊 Results
 
@@ -127,7 +127,7 @@ Every stage re-orders the same 100 candidates, so Recall@100 does not change. "P
 | 4 | Ranker raises NDCG@10 and does not lower it on cold items | PASS | all +0.0016 [+0.0005, +0.0025]; cold +0.0052 [+0.0024, +0.0085] |
 | 5 | MMR raises diversity and loses at most about 2% of NDCG@10 | PASS | diversity +0.0542 [+0.0531, +0.0553]; keeps 99.6% of NDCG@10 |
 
-Criteria 1, 2, 4 and 5 come from [test_criteria.csv](reports/test_criteria.csv). That file lists criterion 3 as "checked on Day 9", because speed was measured separately, after the test.
+Criteria 1, 2, 4 and 5 come from [test_criteria.csv](reports/test_criteria.csv). Speed (criterion 3) was measured separately, after the test.
 
 </details>
 
@@ -175,13 +175,13 @@ An ablation changes one part of a model to see what that part does. These are **
 
 The demo needs the exported model files, which are not in this repo (see [Run it yourself](#%EF%B8%8F-run-it-yourself)).
 
-1. Unzip `serving_bundle.zip` (made by `notebooks/09_export_serving.ipynb`) into `artifacts/`, so that `artifacts/serving/settings.json` exists.
+1. Unzip `serving_bundle.zip` (made by `scripts/serving/export_serving.py`) into `artifacts/`, so that `artifacts/serving/settings.json` exists.
 2. Start the server from the repo root, with the virtual environment active:
    ```
    python -m uvicorn novarec.serve.api:app
    ```
 3. Open http://127.0.0.1:8000/docs and try `/demo_users`, then `/history` and `/recommend`.
-4. Or run `python scripts/demo_requests.py` in a second terminal to print a full example.
+4. Or run `python scripts/serving/demo_requests.py` in a second terminal to print a full example.
 
 **A real example** (user `AFIH...`, the first demo user, not picked for good results):
 
@@ -203,7 +203,7 @@ The camping and hiking items are a loose match for someone who likes the outdoor
 
 ## ⬇️ Run it yourself
 
-**You need** Python 3.10 or newer (I used 3.11). The full pipeline also needs about 13.4 GB of disk space for the raw files, and a GPU for some steps. I used Google Colab for those.
+**You need** Python 3.10 or newer (I used 3.11). The full pipeline also needs about 13.4 GB of disk space for the raw files, plenty of RAM, and an **NVIDIA GPU for training**. The code uses the GPU if PyTorch finds one, and the CPU otherwise, which is much slower.
 
 **Set up on Windows (PowerShell):**
 
@@ -235,24 +235,27 @@ pytest
 
 **The full pipeline, in order.** The data and trained models are not in the repo, because they are too large. These steps create them.
 
-| Step | Command | Notebook | GPU |
-|---|---|---|---|
-| 1. Download the data | `python -m novarec.data.download` | - | No |
-| 2. Clean it | `python -m novarec.data.etl` | - | No |
-| 3. Explore it | - | `01_etl_eda` | No |
-| 4. Split by time | `python scripts/run_split.py` | `02_split_features` | No |
-| 5. Build text features | `python scripts/run_features.py` | - | No |
-| 6. Simple baselines | `python scripts/run_popularity.py`, `python scripts/run_baselines.py` | - | No |
-| 7. MF+BPR | `python scripts/run_mf_bpr.py` | `04_mf_bpr` | **Yes** |
-| 8. Two-Tower and ablation | `python scripts/run_two_tower.py`, `python scripts/run_ablation.py` | `05_two_tower` | **Yes** |
-| 9. Tuning and final copies | `python scripts/tune_two_tower.py`, `python scripts/train_windows.py` | `06_three_windows` | **Yes** |
-| 10. Ranker | `python scripts/run_ranker.py` | `07_ranker` | No |
-| 11. MMR and rules | `python scripts/run_rerank.py` | `08a_rerank_val` | No |
-| 12. Final test | `python scripts/final_test.py` with `--rehearse`, then `--prepare`, then `--score` | `08_final_test` | **Yes** |
-| 13. Export for the demo | `python scripts/export_serving.py`, `python scripts/check_serving.py` | `09_export_serving` | **Yes** |
-| 14. Measure latency | `python scripts/benchmark_latency.py` | - | No |
+| Step | Command | GPU |
+|---|---|---|
+| 1. Download the data | `python -m novarec.data.download` | No |
+| 2. Clean it | `python -m novarec.data.etl` | No |
+| 3. Split by time | `python scripts/data/run_split.py` | No |
+| 4. Build text features | `python scripts/data/run_features.py` | No |
+| 5. Simple baselines | `python scripts/retrieval/run_popularity.py`<br>`python scripts/retrieval/run_baselines.py` | No |
+| 6. MF+BPR | `python scripts/retrieval/run_mf_bpr.py` | **Yes** |
+| 7. Two-Tower and ablation | `python scripts/retrieval/run_two_tower.py`<br>`python scripts/retrieval/run_ablation.py` | **Yes** |
+| 8. Tuning and final copies | `python scripts/retrieval/tune_two_tower.py`<br>`python scripts/retrieval/train_windows.py` | **Yes** |
+| 9. Ranker | `python scripts/ranking/run_ranker.py` | No |
+| 10. MMR and rules | `python scripts/ranking/run_rerank.py` | No |
+| 11. Final test | `python scripts/evaluation/final_test.py` with `--rehearse`, then `--prepare`, then `--score` | **Yes** |
+| 12. Export for the demo | `python scripts/serving/export_serving.py`<br>`python scripts/serving/check_serving.py` | **Yes** |
+| 13. Measure latency | `python scripts/evaluation/benchmark_latency.py` | No |
 
-For Colab and Kaggle setup, see [docs/07](docs/07_colab_kaggle_guide.md).
+Some steps compare their numbers with mine and stop if they differ. See [Reproducing the results](docs/evaluation.md#reproducing-the-results).
+
+**No GPU?** [notebooks/train_on_cloud_gpu.ipynb](notebooks/train_on_cloud_gpu.ipynb) runs the same steps on a free cloud GPU, such as Google Colab.
+
+**Want to look at the data first?** Open [notebooks/explore_data.ipynb](notebooks/explore_data.ipynb) after step 2.
 
 ## ⚠️ Limitations and next steps
 
@@ -272,21 +275,34 @@ For Colab and Kaggle setup, see [docs/07](docs/07_colab_kaggle_guide.md).
 
 **Next steps**
 
-1. Add ContentKNN's candidates to the Two-Tower's 100, to help new items. This must be checked on validation and clearly labelled version 2, because this test set has already been used.
+1. Add ContentKNN's candidates to the Two-Tower's 100, to help new items. This must be checked on validation and clearly labelled as a new version, because this test set has already been used.
 2. Tune MF+BPR and run several random seeds.
 
 ## 📁 Project structure and credits
 
-| Folder | What is in it |
-|---|---|
-| `src/novarec/` | The Python package: data, models, ranking, re-ranking, evaluation, API |
-| `scripts/` | One script per pipeline step |
-| `notebooks/` | Colab notebooks for the heavy steps |
-| `configs/` | Settings; the final choices are in `final.yaml` |
-| `tests/` | Unit tests on small made-up data, including the tamper tests |
-| `reports/` | Result files, figures and the daily log ([notes.md](reports/notes.md)) |
-| `docs/` | Design, data rules, evaluation rules and [glossary](docs/03_glossary.md) |
-| `prompts/` | The Claude Code prompts used to build each part |
+```
+src/novarec/      the recommender package
+  data/           download, cleaning, time split, text features
+  models/         Popularity, ContentKNN, MF+BPR, Two-Tower
+  ranking/        ranker features and XGBoost
+  rerank/         MMR
+  eval/           metrics, confidence intervals, diversity
+  serve/          FAISS index, live pipeline, API
+scripts/          one script per pipeline step
+  data/           split, text features
+  retrieval/      train, compare and tune the models that find candidates
+  ranking/        ranker and re-ranking
+  evaluation/     final test, latency
+  serving/        export, check and demo requests
+notebooks/        explore the data; train on a cloud GPU (optional)
+configs/          settings; the final choices are in final.yaml
+tests/            tests on small made-up data, grouped like scripts/
+reports/          result tables and figures
+docs/             architecture, methods, data rules, evaluation, glossary
+data/, artifacts/ empty here; the steps above fill them
+```
+
+More detail, and a glossary, in [docs/](docs/README.md).
 
 **Data:** [Amazon Reviews 2023](https://amazon-reviews-2023.github.io/) by McAuley Lab.
 
@@ -299,4 +315,6 @@ For Colab and Kaggle setup, see [docs/07](docs/07_colab_kaggle_guide.md).
 }
 ```
 
-**Tools:** Python, pandas, PyArrow, scikit-learn, PyTorch, XGBoost, FAISS, FastAPI, Matplotlib, pytest, Ruff, Google Colab and Claude Code.
+**Tools:** Python, pandas, PyArrow, scikit-learn, PyTorch, XGBoost, FAISS, FastAPI, Matplotlib, pytest and Ruff. Trained on a Google Colab GPU, and built with the help of Claude Code.
+
+**License:** [MIT](LICENSE). The dataset has its own terms.

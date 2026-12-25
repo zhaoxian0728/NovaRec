@@ -1,4 +1,15 @@
-# 03 · Glossary (plain words)
+# Documentation
+
+Start with the [project README](../README.md): what NovaRec does, the results and how to run it.
+
+| Document | Read it for |
+|---|---|
+| [Architecture](architecture.md) | The three stages, where the code for each part is, and the design choices |
+| [Methods](methods.md) | **The maths.** Each method with its formula, why it is used and what happened |
+| [Data and split](data-and-split.md) | Cleaning rules, the time split and what counts as a new item |
+| [Evaluation](evaluation.md) | Metrics, success criteria and how the final system was chosen |
+
+## Glossary
 
 | Term | Meaning |
 |---|---|
