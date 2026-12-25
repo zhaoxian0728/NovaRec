@@ -34,3 +34,6 @@ v2:
   step4b:
     weights: {unverified: 0.5, three_star: 0.25}   # a like has weight 1
     two_tower_seeds: [201, 202, 203]               # new, fixed in advance
+  step5a:
+    lambdas: [0.7, 0.8, 0.85, 0.9, 0.95, 1.0]   # 1.0 = no MMR
+    keep_ndcg: 0.98                             # keep at least this share of NDCG@10

@@ -163,6 +163,20 @@ def train_pairs(table: pd.DataFrame, n: int, cfg: dict, seeds=None) -> tuple[dic
     return rankers, holdout
 
 
+def t1_table(data: dict, cooc: CoOccurrence, source, n: int, first: bool,
+             more_clues=None) -> pd.DataFrame:
+    """The clues of one block of people as of T1. source: a candidate file or table. first: also print
+    and check the 13 old clues. more_clues: a function that adds columns to a table (step 3b)."""
+    cands, common = cl.as_candidates(source), data["common"]
+    table = rr.validation_table(data["inter"], data["items"], cands[cands["rank"] <= n],
+                                common["cutoffs"], common["item_index"], data["content"][CUT])
+    del cands
+    if first:
+        rr.check_features(table, f"{CUT}, list of {n}, first part")
+    table = add_clues(table, cooc)
+    return table if more_clues is None else more_clues(table)
+
+
 def score_all(rankers: dict, data: dict, cooc: CoOccurrence, parts: list, n: int,
               width: int, averages: dict | None = None, more_clues=None) -> dict:
     """{(run, seed): [n_users, width] ranked item indices}. Each T1 table is built only once.
@@ -173,15 +187,7 @@ def score_all(rankers: dict, data: dict, cooc: CoOccurrence, parts: list, n: int
     index, averages = data["common"]["item_index"], averages or {}
     out = {key: [] for key in (*rankers, *averages)}
     for j, (source, users) in enumerate(parts):
-        cands = cl.as_candidates(source)
-        table = rr.validation_table(data["inter"], data["items"], cands[cands["rank"] <= n],
-                                    data["common"]["cutoffs"], index, data["content"][CUT])
-        del cands
-        if j == 0:
-            rr.check_features(table, f"{CUT}, list of {n}, first part")
-        table = add_clues(table, cooc)
-        if more_clues is not None:
-            table = more_clues(table)
+        table = t1_table(data, cooc, source, n, j == 0, more_clues)
         for key, (model, cols) in rankers.items():
             ranked = rerank_candidates(model, table, feature_cols=cols)
             out[key].append(rr.to_recs(ranked, "ranker_rank", users, index, width))

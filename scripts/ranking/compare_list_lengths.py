@@ -68,10 +68,10 @@ def quiet_evaluate(recs, prep: dict, cfg: dict):
 
 
 # ---------------------------------------------------------------------- A. version 1
-def read_version_1(art: Path) -> pd.DataFrame:
+def read_version_1(art: Path, more_columns=()) -> pd.DataFrame:
     path = art / "ranked_T1.parquet"
     try:
-        return pd.read_parquet(path, columns=RANKED_COLS)
+        return pd.read_parquet(path, columns=[*RANKED_COLS, *more_columns])
     except (OSError, ValueError) as e:                   # missing, empty, damaged, other columns
         raise SystemExit(f"STOP: {path} (the version 1 ranker order) is missing or unreadable: "
                          f"{e}. It is not rebuilt here. Restore the version 1 file.") from e

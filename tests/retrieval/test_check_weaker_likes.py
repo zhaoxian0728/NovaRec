@@ -131,7 +131,9 @@ def test_writes_only_the_step_4b_files(world, capsys):
                                                                                          BOTH}
 
     # everything again by hand, from the saved files
-    prep, value = out["prep"], csv.set_index(["kind", "list", "run", "item_group", "metric"])["value"]
+    prep, value = out["prep"], csv[csv["kind"] != "difference"]    # differences repeat the keys below
+    value = value.set_index(["kind", "list", "run", "item_group", "metric"])["value"]
+    assert value.index.is_unique                                   # so each lookup gives one number
     seeds = pd.read_csv(world.root / "reports/v2/weaker_likes_seeds.csv")
     assert seeds["seed"].tolist() == [*map(str, SEEDS), "average", "std"]
     for v in (LIKES, UNV, BOTH):
