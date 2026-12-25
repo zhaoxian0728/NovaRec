@@ -31,3 +31,6 @@ v2:
     mix_share: 0.25               # information only
   step3b:
     text_share: 0.25              # share of the list of 100 that comes from the new text model
+  step4b:
+    weights: {unverified: 0.5, three_star: 0.25}   # a like has weight 1
+    two_tower_seeds: [201, 202, 203]               # new, fixed in advance
