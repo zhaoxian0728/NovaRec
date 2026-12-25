@@ -24,3 +24,8 @@ v2:
     mix_share: 0.25               # information only, part F
   step2b:
     ranker_seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # new, fixed in advance
+  step3a:
+    text_model: sentence-transformers/all-MiniLM-L6-v2
+    max_word_pieces: 256
+    batch_size: 256
+    mix_share: 0.25               # information only
