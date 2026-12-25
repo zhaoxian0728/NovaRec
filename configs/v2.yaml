@@ -1,0 +1,8 @@
+# Version 2 settings. Merged on top of default.yaml and final.yaml by novarec.v2_config.
+v2:
+  artifacts_subdir: v2            # inside artifacts/
+  reports_dir: reports/v2
+  choose_frac: 0.5                # share of validation users used to choose between ideas
+  list_sizes: [100, 200, 500]
+  knn_shares: [0.0, 0.25, 0.5]    # share of the list that comes from ContentKNN
+  min_all_recall_ratio: 0.95
