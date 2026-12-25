@@ -10,3 +10,8 @@ v2:
     list_sizes: [100, 200, 500]
     users_per_chunk: 2000         # validation users per block, to save memory
     t0_recall_tol: 0.003          # the retrained T0 model may differ this much from version 1
+  step1c:
+    list_sizes: [100, 200, 500]
+    ranker_params:                # added to ranker.params from final.yaml, for this step only
+      lambdarank_pair_method: mean
+      lambdarank_num_pair_per_sample: 4

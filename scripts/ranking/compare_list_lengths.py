@@ -89,6 +89,35 @@ def version_1_lists(ranked, prep, item_index, cfg, published) -> tuple[np.ndarra
     return recs, tt
 
 
+def load_and_check(interim: str, artifacts: str, cfg: dict, published, expect_users) -> dict:
+    """Section A: load the data, check version 1 on all validation users, keep the choose group.
+
+    data: the inputs without test events. everyone / prep: all validation users / the choose group.
+    choose: mask of that group. v1_recs, v1_tt: version 1's ranker and Two-Tower order for it."""
+    print("=== A. Load the data and check version 1 ===")
+    ranked = read_version_1(Path(artifacts))
+    inter, items, cutoffs, item_index, feats = rm.load_inputs(interim, artifacts)
+    inter = inter[inter["ts"] < cutoffs["T2"]]           # no test event stays in memory
+    content = {w: rr.load_content(feats, w) for w in ("T0", CUT)}
+    for w, c in content.items():
+        rr.check_inputs(items, c, item_index, w)
+    data = {"inter": inter, "items": items, "content": content,
+            "common": {"cutoffs": cutoffs, "item_index": item_index, "seed": cfg["seed"],
+                       "features_dir": feats}}
+    everyone = rp.prepare_window(inter, items, item_index, cutoffs, WINDOW, cfg)
+    if expect_users is not None:
+        cm.check_values("number of validation users", {"users": expect_users},
+                        {"users": len(everyone["user_ids"])}, 0)
+    choose, check = choose_and_check_groups(everyone["user_ids"], cfg["v2"]["choose_frac"],
+                                            cfg["seed"])
+    v1_recs, v1_tt = version_1_lists(ranked, everyone, item_index, cfg, published)
+    prep, v1_recs = cm.select_users(everyone, v1_recs, choose)
+    print(f"\nValidation users: {choose.sum():,} in the choose group (used below), "
+          f"{check.sum():,} in the check group (no new result is made for them).")
+    return {"data": data, "everyone": everyone, "prep": prep, "choose": choose,
+            "v1_recs": v1_recs, "v1_tt": v1_tt[choose]}
+
+
 # ---------------------------------------------------------------------- B. T0 model
 def make_t0_candidates(data: dict, cfg: dict, folder: Path, out: Path, resume: bool,
                        published) -> float:
@@ -137,15 +166,20 @@ def save_t1_parts(model, knn, prep: dict, tt: np.ndarray, n: int, size: int, fol
 
 
 # ---------------------------------------------------------------------- D. rankers
-def train_for_size(data: dict, t0_path: Path, n: int, cfg: dict):
-    """Ranker trained on the first n Two-Tower products of the T0 users."""
+def t0_table(data: dict, t0_path: Path, n: int, cfg: dict) -> pd.DataFrame:
+    """The ranker's training table: the first n Two-Tower products of the T0 users."""
     cands = pd.read_parquet(t0_path)
     table = rr.training_table(data["inter"], data["items"], cands[cands["rank"] <= n],
                               data["common"]["cutoffs"], data["common"]["item_index"],
                               data["content"]["T0"], cfg, expect_t0=None)
     del cands
     rr.check_features(table, f"T0, list of {n}")
-    model, info = train_ranker(table, cfg)
+    return table
+
+
+def train_for_size(data: dict, t0_path: Path, n: int, cfg: dict):
+    """Ranker trained on the first n Two-Tower products of the T0 users."""
+    model, info = train_ranker(t0_table(data, t0_path, n, cfg), cfg)
     print(f"Training users {info['train_users']:,}, hold-out users {info['holdout_users']:,}, rows "
           f"{info['train_rows'] + info['holdout_rows']:,}, best iteration "
           f"{info['best_iteration']} (0-based).")
@@ -251,6 +285,20 @@ def retraining_warning(diffs: pd.DataFrame, base: int, k: int) -> str | None:
             f"so read all results below with care.")
 
 
+def passes_against(d: pd.DataFrame, run: str, others) -> tuple[bool, list[str]]:
+    """Against every run in `others`: overall clearly higher (CI above 0) and cold not clearly lower
+    (CI not fully below 0)? d: one metric, indexed by run, against, item_group."""
+    ok, notes = True, []
+    for other in others:
+        overall, cold = (d.loc[(run, other, g)] for g in ("all", "cold"))
+        up, safe = bool(overall["ci_lo"] > 0), bool(cold["ci_hi"] >= 0)
+        ok = ok and up and safe
+        notes.append(f"against {other}, overall {ci_text(overall)} is "
+                     f"{'clearly higher' if up else 'not clearly higher'} and cold "
+                     f"{ci_text(cold)} is {'not clearly lower' if safe else 'clearly lower'}")
+    return ok, notes
+
+
 def pick_list_size(diffs: pd.DataFrame, sizes: list[int], k: int) -> tuple[int, list[str]]:
     """The decision rule. Returns (list size, reasons in plain words).
 
@@ -264,14 +312,7 @@ def pick_list_size(diffs: pd.DataFrame, sizes: list[int], k: int) -> tuple[int, 
     base, *longer = sizes
     pick, why = base, []
     for n in longer:
-        ok, notes = True, []
-        for other in (VERSION_1, new_run(base)):
-            overall, cold = (d.loc[(new_run(n), other, g)] for g in ("all", "cold"))
-            up, safe = bool(overall["ci_lo"] > 0), bool(cold["ci_hi"] >= 0)
-            ok = ok and up and safe
-            notes.append(f"against {other}, overall {ci_text(overall)} is "
-                         f"{'clearly higher' if up else 'not clearly higher'} and cold "
-                         f"{ci_text(cold)} is {'not clearly lower' if safe else 'clearly lower'}")
+        ok, notes = passes_against(d, new_run(n), (VERSION_1, new_run(base)))
         why.append(f"List of {n}: {'PASS' if ok else 'FAIL'}. NDCG@{k} {'; '.join(notes)}.")
         if ok and pick == base:
             pick = n
@@ -325,27 +366,12 @@ def run(interim: str, artifacts: str, reports: str | None = None, cfg: dict | No
     n_max, out_dir = sizes[-1], art / v2["artifacts_subdir"] / "step1b"
     set_seed(cfg["seed"])
 
-    print("=== A. Load the data and check version 1 ===")
-    ranked = read_version_1(art)
-    inter, items, cutoffs, item_index, feats = rm.load_inputs(interim, artifacts)
-    inter = inter[inter["ts"] < cutoffs["T2"]]           # no test event stays in memory
-    content = {w: rr.load_content(feats, w) for w in ("T0", CUT)}
-    for w, c in content.items():
-        rr.check_inputs(items, c, item_index, w)
-    data = {"inter": inter, "items": items, "content": content,
-            "common": {"cutoffs": cutoffs, "item_index": item_index, "seed": cfg["seed"],
-                       "features_dir": feats}}
-    everyone = rp.prepare_window(inter, items, item_index, cutoffs, WINDOW, cfg)
-    if expect_users is not None:
-        cm.check_values("number of validation users", {"users": expect_users},
-                        {"users": len(everyone["user_ids"])}, 0)
-    choose, check = choose_and_check_groups(everyone["user_ids"], v2["choose_frac"], cfg["seed"])
-    v1_recs, v1_tt = version_1_lists(ranked, everyone, item_index, cfg, published)
-    del ranked
-    prep, v1_recs = cm.select_users(everyone, v1_recs, choose)
-    v1_tt = v1_tt[choose]
-    print(f"\nValidation users: {choose.sum():,} in the choose group (used below), "
-          f"{check.sum():,} in the check group (no new result is made for them).")
+    loaded = load_and_check(interim, artifacts, cfg, published, expect_users)
+    data, everyone, prep, choose = (loaded[x] for x in ("data", "everyone", "prep", "choose"))
+    v1_recs, v1_tt = loaded["v1_recs"], loaded["v1_tt"]
+    del loaded                                           # so that `everyone` can be freed below
+    inter, items, common = data["inter"], data["items"], data["common"]
+    cutoffs, item_index, feats = common["cutoffs"], common["item_index"], common["features_dir"]
 
     print("\n=== B. T0 Two-Tower and the ranker's training candidates ===")
     t0_path = out_dir / "candidates_T0.parquet"

@@ -156,7 +156,8 @@ def test_check_group_never_influences_any_output(world, capsys):
 
 def test_late_hits_match_a_hand_count(world):
     out = world()
-    t = out["table"].set_index(["kind", "run", "item_group", "metric"])["value"]
+    t = out["table"][out["table"]["kind"] == "count"]              # other kinds repeat the keys
+    t = t.set_index(["kind", "run", "item_group", "metric"])["value"]
     for run, recs in out["recs"].items():
         total = late = 0
         for row, tt, target in zip(recs, out["tt"], out["prep"]["targets"]):
