@@ -9,11 +9,14 @@ An end-to-end recommender system that picks 10 products for each person from abo
 
 ## 🌟 Highlights
 
+The first five points are about version 1. The last one is about version 2, a later improvement that runs offline only.
+
 - **The Two-Tower model finds about 2.7x more of what people liked than a bestseller list.** Recall@100 (the share of a person's later liked items that appear in 100 suggestions) is 0.0546, against 0.0204.
 - **The XGBoost ranker improves the top 10 by about 24%.** NDCG@10 (a score that is higher when correct items are nearer the top) goes from 0.0066 to 0.0082.
 - **Fast on a laptop.** 95% of requests finish within 9.5 ms over HTTP (p95 latency), with no GPU.
 - **4 of 5 success criteria passed.** They were set before the test.
 - **The one that failed:** on new items, the hybrid model did not beat ContentKNN, a simple text-similarity method.
+- **Version 2 improves the top 10 by about 31% (validation).** On 21,792 people not used for any version 2 choice, NDCG@10 rises from 0.0074 to 0.0097 (+0.0023, 95% CI [+0.0016, +0.0031]). This cannot be compared with the test numbers above. See [Version 2](#version-2-validation).
 
 ## ℹ️ Overview
 
@@ -28,6 +31,8 @@ I built NovaRec to learn how recommendation systems work by building one end to 
 Author: Tan Zhao Xian ([zhaoxian0728](https://github.com/zhaoxian0728))
 
 ## 🧭 How it works
+
+The diagram and the list below show version 1.
 
 ```mermaid
 flowchart TD
@@ -49,9 +54,18 @@ flowchart TD
 - **API:** FastAPI serves the result, and FAISS does the fast vector search.
 - **More detail:** [docs/methods.md](docs/methods.md) explains each method, with its formula and what happened. [docs/architecture.md](docs/architecture.md) shows how the parts fit together.
 
+### What version 2 changes
+
+Version 2 keeps the same steps and the same Two-Tower. These parts are different:
+
+- **Two sources of candidates:** 75 of the 100 candidates come from the Two-Tower. The other 25 come from a text search with sentence vectors from a small language model, MiniLM ([`all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)). These vectors compare meaning instead of words.
+- **18 clues instead of 13:** three new ones are about products liked by the same people, and two come from the new text vectors.
+- **The average of 10 rankers:** they differ only in their seed, the number that starts the random choices in training. One seed alone moved the result about as much as the gains I looked for.
+- **MMR stays at 0.85.** I tried six values, and the same one won again.
+
 ## 📊 Results
 
-All results in this section are on the test set, which was scored once, unless marked "validation". Validation is the earlier period I used to make choices.
+All results in this section are on the test set, which was scored once, unless marked "validation". Validation is the earlier period I used to make choices. Tables 1 and 2 show version 1.
 
 **Table 1. Finding candidates (Recall@100).** "New items" had no review by anyone before the test period.
 
@@ -134,6 +148,8 @@ Criteria 1, 2, 4 and 5 come from [test_criteria.csv](reports/test_criteria.csv).
 <details>
 <summary>Latency</summary>
 
+These times are for version 1. The speed of version 2 was not measured.
+
 p50 is the middle request time. p95 is the time that 95% of requests stay under.
 
 | Part | p50 (ms) | p95 (ms) |
@@ -171,7 +187,80 @@ An ablation changes one part of a model to see what that part does. These are **
 
 </details>
 
+### Version 2 (validation)
+
+**These are validation results. They cannot be compared with the test results above.** Version 2 was never scored on the test set. For a fair comparison, version 1 is scored here on the same people.
+
+I split the validation users into two halves. All choices for version 2 used one half. The other half, the check group (21,792 people), was scored once, with a rule fixed before: NDCG@10 had to be clearly higher overall, and not clearly lower on new items. Version 2 passed.
+
+**Table 3. Version 1 against version 2 on the check group (validation).** Both are the complete systems, with MMR. The differences are paired: both versions are compared on the same people.
+
+| Measure | Version 1 | Version 2 | Difference [95% CI] |
+|---|---|---|---|
+| NDCG@10, all items | 0.0074 | **0.0097** | +0.0023 [+0.0016, +0.0031] |
+| Recall@10, all items | 0.0125 | **0.0160** | +0.0034 [+0.0023, +0.0046] |
+| NDCG@10, new (cold) items | 0.0026 | **0.0122** | +0.0096 [+0.0066, +0.0128] |
+| NDCG@10, warm items | 0.0131 | **0.0147** | +0.0016 [+0.0004, +0.0027] |
+| Correct products in the top 10 | 481 | **590** | +109 (no CI) |
+
+New items gained the most, but this rests on few cases: 68 correct new products in the top 10, against 21 for version 1.
+
+**What did not get better**
+
+- Overall Recall@100 did not clearly change: +0.0000 [-0.0015, +0.0014].
+- Warm Recall@100 fell by 0.0097: -0.0097 [-0.0116, -0.0076]. The likely reason is that the text search took 25 places from the Two-Tower.
+- Diversity fell a little, from 0.627 to 0.621.
+
+All numbers: [confirmation.csv](reports/v2/confirmation.csv). All steps: [docs/evaluation.md](docs/evaluation.md#version-2-how-it-was-chosen-and-confirmed).
+
+<details>
+<summary>What I tried and dropped (validation)</summary>
+
+These numbers come from the half of the validation users that I used for choices.
+
+- **Longer lists for the ranker:** NDCG@10 fell by 0.0008 with 200 candidates (-0.0008 [-0.0013, -0.0002]) and by 0.0032 with 500 (-0.0032 [-0.0040, -0.0025]), compared with version 1.
+- **25 candidates from the TF-IDF text search:** this kept only 91.7% of the overall Recall@100. The limit, fixed before, was 95%. With MiniLM it was 99.0%.
+- **Another way to pair products in the ranker's training:** with 500 candidates it raised NDCG@10 from 0.0039 to 0.0066, but no version of it beat version 1 (0.0071). The best one, with 100 candidates, was not clearly different: -0.0000 [-0.0004, +0.0003]. These numbers come from the printed output, because the result table is not in the repo.
+- **Learning from weaker likes** (unverified 4 and 5 star reviews, and 3 star reviews): no clear change in Recall@100, -0.0001 [-0.0010, +0.0009].
+
+</details>
+
+<details>
+<summary>Do the lists make sense to a reader? (validation, no clear difference between the versions)</summary>
+
+**Why I checked this.** The data knows only reviews. A sensible product that nobody reviewed counts as wrong.
+
+**How.** I took 200 people of the check group. For each one, the top 10 of version 1, version 2 and popularity were mixed without names. Claude, an AI, rated every product in these lists as relevant (1 point), partly relevant (0.5) or not relevant (0), from shortened titles and categories, without keyword rules.
+
+**Check by a person.** I rated 95 of the products myself, from 19 people. The plan was 150 products from 30 people, but I stopped early, before any result was seen. Claude and I gave the same rating in 73.7% of cases. Weighted kappa, which measures agreement beyond luck (1 = always, 0 = only luck), is 0.698. The limit, fixed before, was 0.4.
+
+| System | Average points [95% CI] (validation, 200 people) |
+|---|---|
+| Version 1 | 0.738 [0.709, 0.767] |
+| Version 2 | 0.745 [0.718, 0.772] |
+| Popularity | 0.219 [0.192, 0.247] |
+
+**The difference between version 2 and version 1 is not clear: +0.007 [-0.003, +0.017].** Both versions are clearly above popularity.
+
+**What it means.** This check does not show that version 2 looks more relevant to a reader. The confirmed gain of version 2 is in finding products that people later liked.
+
+**Limits**
+
+- 200 people is below this project's limit of 1,000, so this result is marked unstable.
+- I am not an expert and not sure of every rating. With only 95 products, kappa itself is uncertain.
+- Claude also helped to plan version 2, so it is not an independent judge.
+- Ten very common products first got a default rating with exceptions. Before any scoring, Claude judged them again for each person. It could recognise them as popular products, so the comparison with popularity is not fully blind.
+- A reader of titles may favour version 2, because it picks by similar text.
+- Borderline ratings could come out differently a second time.
+- "Relevant" means that it makes sense to a reader, not that the person would buy it.
+
+All numbers: [relevance.csv](reports/v2/relevance.csv).
+
+</details>
+
 ## 🚀 Demo
+
+The demo and the API show version 1. Version 2 runs offline only.
 
 The demo needs the exported model files, which are not in this repo (see [Run it yourself](#%EF%B8%8F-run-it-yourself)).
 
@@ -255,6 +344,8 @@ Some steps compare their numbers with mine and stop if they differ. See [Reprodu
 
 **No GPU?** [notebooks/train_on_cloud_gpu.ipynb](notebooks/train_on_cloud_gpu.ipynb) runs the same steps on a free cloud GPU, such as Google Colab.
 
+**Version 2:** [notebooks/v2_on_cloud_gpu.ipynb](notebooks/v2_on_cloud_gpu.ipynb) runs the version 2 steps in order. It needs the finished version 1 files, and some steps need a GPU. Its settings are in [configs/v2.yaml](configs/v2.yaml).
+
 **Want to look at the data first?** Open [notebooks/explore_data.ipynb](notebooks/explore_data.ipynb) after step 2.
 
 ## ⚠️ Limitations and next steps
@@ -263,20 +354,24 @@ Some steps compare their numbers with mine and stop if they differ. See [Reprodu
 
 - Reviews are not purchases. The ranker learns what people later reviewed, not what they clicked or bought.
 - Everything is measured on past data. There was no live test with real users, and the results are not corrected for what Amazon chose to show people.
-- A new item is in the catalog only if it got a review in the scoring period. Results on new items, and the ranker's gain on them, may therefore be better than in a real shop.
+- A new item is in the catalog only if it got a review in the scoring period. Results on new items, and the ranker's gain on them, may therefore be better than in a real shop. This also applies to version 2's gain on new items.
 - The ranker's gain on new items in the test comes from only about 10 users.
 - MF+BPR was not tuned, so the comparison with it is not fully fair.
-- Every model was trained with one random seed, so I do not know how much the results vary between runs.
+- Version 1 was trained with one random seed. Version 2 averages 10 rankers, but its Two-Tower still has one seed. So I do not know how much the results vary between full training runs.
 - The hybrid was tuned with only a small search on validation.
 - The balance between relevance and variety is one hand-set number, chosen on validation.
 - Product details come from a single snapshot, so I assume they were already known when the product was listed.
 - People were included only if they had at least 3 liked items over the whole 3 years, which includes the test period. Results may differ for less active people.
 - It covers one product category and one time period. People with no history are not covered.
+- Version 2 was not scored on the test set. Its results are validation results.
+- Validation also helped to tune version 1, so the check group is not perfectly fresh.
+- The speed of version 2 was not measured.
 
 **Next steps**
 
-1. Add ContentKNN's candidates to the Two-Tower's 100, to help new items. This must be checked on validation and clearly labelled as a new version, because this test set has already been used.
-2. Tune MF+BPR and run several random seeds.
+1. Put version 2 into the API and measure its speed.
+2. Test version 2 on a later period or another product category.
+3. Tune MF+BPR, and train the Two-Tower with several random seeds.
 
 ## 📁 Project structure and credits
 
@@ -295,9 +390,12 @@ scripts/          one script per pipeline step
   evaluation/     final test, latency
   serving/        export, check and demo requests
 notebooks/        explore the data; train on a cloud GPU (optional)
+  v2_on_cloud_gpu.ipynb   the version 2 steps
 configs/          settings; the final choices are in final.yaml
+  v2.yaml         version 2 settings
 tests/            tests on small made-up data, grouped like scripts/
 reports/          result tables and figures
+  v2/             version 2 tables (validation only)
 docs/             architecture, methods, data rules, evaluation, glossary
 data/, artifacts/ empty here; the steps above fill them
 ```

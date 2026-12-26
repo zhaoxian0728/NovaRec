@@ -70,6 +70,29 @@ So the Two-Tower is trained 3×: t<T0, t<T1, t<T2 (same settings).
 ## Artifacts (written under `artifacts/`, not in git)
 `cutoffs.json`, `features/item_index.json`, `features/{T0,T1,T2}/content.npy`, `mf.pt`, `final/two_tower_T{0,1,2}.pt` (the three final Two-Tower copies), `candidates_{T0,T1}.parquet`, `ranker_val.json`, `test/` (`candidates_T2.parquet`, `ranker.json`, the frozen lists and `manifest.json`), `serving/` + `serving_bundle.zip`, `results/` (copies of the CSVs in `reports/`). The FAISS index is built in memory when the API starts, so it has no file. `interactions.parquet` and `items.parquet` are in `data/interim/`.
 
+## Version 2 (offline only)
+The API and everything above are version 1. Version 2 has no API and no measured speed. It was compared with version 1 on validation only (see [evaluation.md](evaluation.md#version-2-how-it-was-chosen-and-confirmed)).
+
+```
+Two-Tower (same as version 1): 75 ─┐
+                                   ├─► 100 per user ─► average of 10 XGBoost rankers (18 clues) ─► MMR (λ = 0.85) ─► top-10
+Text search with MiniLM vectors: 25 ┘
+```
+
+| Part | Code (in `src/novarec/`) | Script |
+|---|---|---|
+| Sentence vectors | `data/text_embeddings.py` | `scripts/retrieval/check_text_embeddings.py` |
+| Mixing two candidate lists | `models/merge.py` | `scripts/retrieval/check_candidate_mix.py`, `scripts/ranking/compare_text_vectors.py` |
+| Co-occurrence clues | `models/cooccurrence.py` | `scripts/ranking/compare_cooccurrence.py` |
+| Text clues | `ranking/text_clues.py` | `scripts/ranking/compare_text_vectors.py` |
+| Averaging rankers | `ranking/average.py` | `scripts/ranking/compare_averaged_rankers.py` |
+| MMR setting | `rerank/mmr.py` (unchanged) | `scripts/ranking/choose_variety.py` |
+| Choose and check group | `eval/user_groups.py` | `scripts/evaluation/confirm_version_2.py` |
+| Relevance check | - | `scripts/evaluation/relevance_check.py` |
+| Tried and dropped | `data/weaker_likes.py`, `models/weighted_two_tower.py` | `scripts/retrieval/check_weaker_likes.py`, `scripts/ranking/compare_list_lengths.py`, `scripts/ranking/compare_pair_methods.py` |
+
+The settings are in `configs/v2.yaml`, on top of `default.yaml` and `final.yaml` (`v2_config.py`). [v2_on_cloud_gpu.ipynb](../notebooks/v2_on_cloud_gpu.ipynb) runs the steps in order. Large files go to `artifacts/v2/` (not in git) and tables to `reports/v2/`. No version 1 result file is changed.
+
 ## Design choices
 | Choice | Why |
 |---|---|

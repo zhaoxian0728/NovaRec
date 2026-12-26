@@ -11,6 +11,7 @@ A recommender system on Amazon Reviews 2023 (Sports and Outdoors): retrieval, ra
 | `configs/` | `default.yaml`, with the final choices in `final.yaml` |
 | `reports/` | Published result tables and figures. `run_log.md` is written by the scripts and ignored by git |
 | `data/`, `artifacts/` | Large files, ignored by git |
+| Version 2 | `configs/v2.yaml`, `notebooks/v2_on_cloud_gpu.ipynb`, tables in `reports/v2/`, large files in `artifacts/v2/`. Overview in `docs/architecture.md` |
 
 ## Definitions (follow exactly)
 - **Cold item at cutoff C:** its GLOBAL `first_ts` (column in `items.parquet`) is >= C. Never infer cold from the windowed or subsampled interactions.
@@ -29,6 +30,8 @@ A recommender system on Amazon Reviews 2023 (Sports and Outdoors): retrieval, ra
 7. Settings live in `configs/`, not in the code. Seed everything (`utils/seed.py`).
 8. Every metric, split and feature function needs a unit test on toy data.
 9. Report negative results honestly.
+10. **The check group of version 2 (one half of the validation users) has been scored once and is final.** Never score it again.
+11. **The rating files of the relevance check are locked** (`my_ratings.csv` and `ai_ratings.csv` in `artifacts/v2/step5d/`). Never change, add or replace a rating.
 
 ## Commands
 ```

@@ -1,0 +1,5 @@
+window,list,user_group,people,people_with_correct,correct_all,correct_cold,correct_longtail
+T0,two_tower,all,35945,2839,3079,57,33
+T0,mixed,all,35945,2798,3051,148,182
+T1,two_tower,choose,21792,1661,1838,38,28
+T1,mixed,choose,21792,1626,1795,71,122

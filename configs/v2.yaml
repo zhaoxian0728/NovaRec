@@ -1,0 +1,49 @@
+# Version 2 settings. Merged on top of default.yaml and final.yaml by novarec.v2_config.
+v2:
+  artifacts_subdir: v2            # inside artifacts/
+  reports_dir: reports/v2
+  choose_frac: 0.5                # share of validation users used to choose between ideas
+  list_sizes: [100, 200, 500]
+  knn_shares: [0.0, 0.25, 0.5]    # share of the list that comes from ContentKNN
+  min_all_recall_ratio: 0.95
+  step1b:
+    list_sizes: [100, 200, 500]
+    users_per_chunk: 2000         # validation users per block, to save memory
+    t0_recall_tol: 0.003          # the retrained T0 model may differ this much from version 1
+  step1c:
+    list_sizes: [100, 200, 500]
+    ranker_params:                # added to ranker.params from final.yaml, for this step only
+      lambdarank_pair_method: mean
+      lambdarank_num_pair_per_sample: 4
+  step2a:
+    max_likes_per_user: 100       # only a person's newest likes count
+    shrink: 10                    # makes links based on few people weaker
+    users_per_block: 2000
+    ranker_seeds: [42, 43, 44, 45, 46]   # the first one must be `seed`
+    min_better_seeds: 4
+    mix_share: 0.25               # information only, part F
+  step2b:
+    ranker_seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # new, fixed in advance
+  step3a:
+    text_model: sentence-transformers/all-MiniLM-L6-v2
+    max_word_pieces: 256
+    batch_size: 256
+    mix_share: 0.25               # information only
+  step3b:
+    text_share: 0.25              # share of the list of 100 that comes from the new text model
+  step4b:
+    weights: {unverified: 0.5, three_star: 0.25}   # a like has weight 1
+    two_tower_seeds: [201, 202, 203]               # new, fixed in advance
+  step5a:
+    lambdas: [0.7, 0.8, 0.85, 0.9, 0.95, 1.0]   # 1.0 = no MMR
+    keep_ndcg: 0.98                             # keep at least this share of NDCG@10
+  step5c:
+    mmr_lambda: 0.85          # picked in step 5a
+    score_tol: 0.0001         # the rehearsal may differ this much from step 5a
+    relevance_people: 200     # people of the check group for the later relevance check
+  step5d:
+    max_likes_shown: 10       # a person's newest likes before T1
+    my_people: 30             # of the 200 people, for my own ratings
+    my_products_each: 5       # so I rate 150 products
+    points: {relevant: 1.0, partly: 0.5, not: 0.0}
+    min_agreement: 0.4        # weighted kappa between the AI and me

@@ -45,11 +45,12 @@ def _ndcg_in_list(t: pd.DataFrame, score_col: str, k: int, ascending: bool) -> f
     return float(np.nanmean(ndcg_at_k_batch(recs, rel, k)))
 
 
-def train_ranker(table: pd.DataFrame, cfg: dict):
+def train_ranker(table: pd.DataFrame, cfg: dict, feature_cols=FEATURE_COLS):
     """Train XGBRanker(objective='rank:ndcg') on a table from build_ranker_table (with y).
 
     Users without a positive are dropped (they teach nothing). 10% of users (seeded) form the
     hold-out for early stopping. Returns (model, info dict).
+    feature_cols: the columns the ranker may use, in order. Pass the same ones to the functions below.
     """
     has_pos = table.groupby("user_id")["y"].transform("max") > 0
     dropped = int(table.loc[~has_pos, "user_id"].nunique())
@@ -64,7 +65,7 @@ def train_ranker(table: pd.DataFrame, cfg: dict):
     tr, va = t[~is_val], t[is_val]
     assert not set(tr["user_id"]) & set(va["user_id"]), "a user is in both parts"
 
-    cols = list(FEATURE_COLS)
+    cols = list(feature_cols)
     model = XGBRanker(**cfg["ranker"]["params"], random_state=cfg["seed"])
     model.fit(tr[cols], tr["y"].to_numpy(), qid=tr["qid"].to_numpy(),
               eval_set=[(va[cols], va["y"].to_numpy())], eval_qid=[va["qid"].to_numpy()],
@@ -84,13 +85,13 @@ def train_ranker(table: pd.DataFrame, cfg: dict):
     return model, info
 
 
-def rerank_candidates(ranker, table: pd.DataFrame) -> pd.DataFrame:
+def rerank_candidates(ranker, table: pd.DataFrame, feature_cols=FEATURE_COLS) -> pd.DataFrame:
     """Score every candidate and sort each user's list by score (high first).
 
     Ties keep the Two-Tower order (the lower `rank` wins). Returns user_id, item_id, tt_rank,
     ranker_score, ranker_rank (1 = best), sorted by user then ranker_rank. Same rows as `table`.
     """
-    score = np.asarray(ranker.predict(table[list(FEATURE_COLS)]), dtype=np.float32)
+    score = np.asarray(ranker.predict(table[list(feature_cols)]), dtype=np.float32)
     out = pd.DataFrame({"user_id": table["user_id"].to_numpy(),
                         "item_id": table["item_id"].to_numpy(),
                         "tt_rank": table["rank"].to_numpy().astype(np.int32),
@@ -102,16 +103,16 @@ def rerank_candidates(ranker, table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def feature_importance(ranker) -> pd.DataFrame:
+def feature_importance(ranker, feature_cols=FEATURE_COLS) -> pd.DataFrame:
     """Per feature: total_gain (sum over all splits), its share, average gain, number of splits."""
     b = ranker.get_booster()
     total = b.get_score(importance_type="total_gain")
     avg = b.get_score(importance_type="gain")
     splits = b.get_score(importance_type="weight")
-    df = pd.DataFrame({"feature": list(FEATURE_COLS)})
-    df["total_gain"] = [float(total.get(f, 0.0)) for f in FEATURE_COLS]
+    df = pd.DataFrame({"feature": list(feature_cols)})
+    df["total_gain"] = [float(total.get(f, 0.0)) for f in feature_cols]
     s = df["total_gain"].sum()
     df["share"] = df["total_gain"] / s if s > 0 else 0.0
-    df["gain"] = [float(avg.get(f, 0.0)) for f in FEATURE_COLS]
-    df["splits"] = [int(splits.get(f, 0)) for f in FEATURE_COLS]
+    df["gain"] = [float(avg.get(f, 0.0)) for f in feature_cols]
+    df["splits"] = [int(splits.get(f, 0)) for f in feature_cols]
     return df.sort_values("total_gain", ascending=False, kind="mergesort").reset_index(drop=True)
