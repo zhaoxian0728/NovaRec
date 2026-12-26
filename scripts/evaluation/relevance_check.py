@@ -1,7 +1,7 @@
 """Version 2, step 5d: do the top 10 lists look relevant to a reader?
 
-Usage:  python scripts/evaluation/relevance_check.py --make-sheets | --score [--interim data/interim]
-                                     [--artifacts artifacts] [--reports reports/v2]
+Usage:  python scripts/evaluation/relevance_check.py --make-sheets | --score [--partial]
+                                     [--interim data/interim] [--artifacts artifacts] [--reports reports/v2]
 Reads default.yaml + final.yaml + v2.yaml. --make-sheets also needs the frozen files of step 5c.
 CPU only. Nothing is trained, and no AI is called: the AI ratings are made outside this repo.
 
@@ -16,6 +16,9 @@ Plain words
 --make-sheets: writes the sheets, once. Finished ratings are never overwritten.
 --score:       reads my_ratings.csv and ai_ratings.csv and compares the systems. It needs no other data.
                After the result was saved, it runs again only with exactly the same rating files.
+--partial:     only with --score. The person rated only a part of my_ratings.csv. The agreement uses only the
+               rated rows, and the result says so. An empty rating is never filled in and never counts as
+               "not". ai_ratings.csv must still be complete, and all other checks stay the same.
 The rules (decide) and the settings (v2.step5d) were fixed before anyone saw a rating. This step is extra
 information: it cannot change the decision of step 5c.
 
@@ -60,6 +63,11 @@ NO_LIKES = "(no liked product to show)"
 MAX_PROBLEMS = 20                                        # shown at once
 USABLE = "the AI ratings can be used"
 NOT_RELIABLE = "the AI and I do not agree enough, so the AI result is not reliable"
+PARTIAL_NOTE = (                                         # printed and saved with a partial check
+    "Partial check: one person, who is not an expert and is not sure that every rating is right, rated "
+    "{rated} of the {planned} planned products, from {people} people. The other rows are empty and were not "
+    "used. This was decided on 2026-12-26, before any result was seen. With so few products, kappa itself is "
+    "uncertain. The AI that rated also helped to plan version 2, so it is not an independent judge.")
 stop = cf.stop
 
 GUIDE_TEXT = """\
@@ -328,8 +336,11 @@ def read_csv_rows(path: Path, columns: list[str]) -> tuple[list[dict], list[str]
     return rows, problems
 
 
-def read_ratings(rows: list[dict], column: str, expected: list[str], short: bool) -> tuple[dict, list[str]]:
-    """({row id: rating}, problems). A rating is never guessed. short: r, p and n are allowed too."""
+def read_ratings(rows: list[dict], column: str, expected: list[str], short: bool,
+                 allow_empty: bool = False) -> tuple[dict, list[str]]:
+    """({row id: rating}, problems). A rating is never guessed. short: r, p and n are allowed too.
+
+    allow_empty: a row without a rating is no problem. It is left out of the ratings."""
     allowed = {x: x for x in LABELS} | (SHORT if short else {})
     known, ratings, seen, problems = set(expected), {}, set(), []
     for r in rows:
@@ -339,7 +350,8 @@ def read_ratings(rows: list[dict], column: str, expected: list[str], short: bool
         elif i in seen:
             problems.append(f"{i}: rated more than once")
         elif not value:
-            problems.append(f"{i}: the rating is missing")
+            if not allow_empty:
+                problems.append(f"{i}: the rating is missing")
         elif value.lower() not in allowed:
             problems.append(f"{i}: unknown rating \"{value}\"")
         else:
@@ -357,15 +369,18 @@ def changed_rows(rows: list[dict], original: list[dict], saved_hash: str) -> lis
             and (bad := [c for c in MY_COLUMNS[1:-1] if plain(r[c]) != plain(old[r["row_id"]][c])])]
 
 
-def load_ratings(folder: Path, info: dict, key: list, sheet: list) -> tuple[dict, dict]:
-    """(my ratings, the AI ratings). Checks both files completely, then stops with all problems at once."""
+def load_ratings(folder: Path, info: dict, key: list, sheet: list, partial: bool = False) -> tuple[dict, dict]:
+    """(my ratings, the AI ratings). Checks both files completely, then stops with all problems at once.
+
+    partial: my file may have empty ratings, but not only empty ones. The AI file must be complete."""
     mine, my_bad = read_csv_rows(folder / MINE, MY_COLUMNS)
     ai, ai_bad = read_csv_rows(folder / AI, ["row_id", "rating", "reason"])
     my_ids, out = info["my_row_ids"], []
     for name, rows, bad, column, ids in ((MINE, mine, my_bad, "my_rating", my_ids),
                                          (AI, ai, ai_bad, "rating", [r["row_id"] for r in key])):
         if rows or not bad:                              # else the file or its first line is wrong
-            ratings, more = read_ratings(rows, column, ids, short=name == MINE)
+            ratings, more = read_ratings(rows, column, ids, short=name == MINE,
+                                         allow_empty=partial and name == MINE)
             bad += more
             if name == MINE:
                 bad += changed_rows(rows, my_table(sheet, my_ids), info["hashes"][MINE])
@@ -378,6 +393,11 @@ def load_ratings(folder: Path, info: dict, key: list, sheet: list) -> tuple[dict
         stop(f"the ratings have problems ({MINE}: {len(my_bad):,}, {AI}: {len(ai_bad):,}). Nothing was "
              f"scored.\n  " + "\n  ".join(problems[:MAX_PROBLEMS])
              + (f"\n  ... and {more:,} more" if more > 0 else ""))
+    if partial and not out[0]:
+        stop(f"no product in {MINE} is rated, so the agreement cannot be calculated. Nothing was scored.")
+    if partial and len(out[0]) == len(my_ids):
+        stop(f"every product in {MINE} is rated, so this is not a partial check. Use --score without "
+             f"--partial. Nothing was scored.")
     return out[0], out[1]
 
 
@@ -494,10 +514,10 @@ def print_results(table: pd.DataFrame, k: int, points: dict) -> None:
     show(part["brand_new"])
 
 
-def print_summary(trust: str, main: str, table: pd.DataFrame, agree: dict, people: int) -> None:
+def print_summary(trust: str, main: str, table: pd.DataFrame, agree: dict, people: int, note: str = "") -> None:
     r = next(table[table["part"] == "difference"].itertuples())
     kappa = "cannot be calculated" if agree["kappa"] is None else f"is {agree['kappa']:.3f}"
-    print(f"\n=== Summary in plain words ===\n- Kappa {kappa}: {trust}.\n"
+    print("\n=== Summary in plain words ===\n" + (f"- {note}\n" if note else "") + f"- Kappa {kappa}: {trust}.\n"
           f"- The difference in points, {NEW} minus {OLD}, is {main}: {number_ci(r, '+')}."
           + ("" if trust == USABLE else " Do not rely on it, because of the line above.") + "\n"
           "- This is extra information. It does not change the decision of step 5c.\n"
@@ -508,8 +528,10 @@ def print_summary(trust: str, main: str, table: pd.DataFrame, agree: dict, peopl
 
 
 def score(artifacts: str, reports: str | None = None, cfg: dict | None = None, final_path=tw.FINAL_YAML,
-          v2_path=V2_YAML, commit: str | None = None) -> dict:
-    """Compare the systems with the finished ratings. Reads only the folder of this step."""
+          v2_path=V2_YAML, commit: str | None = None, partial: bool = False) -> dict:
+    """Compare the systems with the finished ratings. Reads only the folder of this step.
+
+    partial: I rated only a part of my sheet. Only the agreement changes: it uses the rows that I rated."""
     cfg = load_v2_config(tw.load_final(final_path, cfg), v2_path)
     v2, settings = cfg["v2"], settings_of(cfg)
     s, folder = settings["step5d"], Path(artifacts) / v2["artifacts_subdir"] / "step5d"
@@ -517,19 +539,25 @@ def score(artifacts: str, reports: str | None = None, cfg: dict | None = None, f
     info, key, sheet = read_sheets(folder, settings)
     hashes = {name: ft.sha256(folder / name) if (folder / name).is_file() else None for name in (MINE, AI)}
     again = check_same_ratings(folder, hashes)
-    mine, ai = load_ratings(folder, info, key, sheet)
+    mine, ai = load_ratings(folder, info, key, sheet, partial)
     commit = ft.resolve_commit(commit)
 
     agree = agreement(mine, ai, s["points"])
     rated = rated_table(key, ai, s["points"])
-    table = result_table(rated, agree, len({i.split("_")[0] for i in mine}), settings)
+    n_my_people = len({i.split("_")[0] for i in mine})
+    table = result_table(rated, agree, n_my_people, settings)
     diff = next(table[table["part"] == "difference"].itertuples())
     trust, main = decide(agree["kappa"], diff.ci_lo, diff.ci_hi, s["min_agreement"])
     result = {"ai_ratings": trust, "main_difference": main, "kappa": agree["kappa"],
               "difference": {"system": NEW, "against": OLD, "value": diff.value, "ci_lo": diff.ci_lo,
                              "ci_hi": diff.ci_hi},
               "window": cf.WINDOW, "n_people": len(sheet), "n_my_products": agree["n"], "settings": settings,
-              "rating_files": hashes, "sheets_commit": info["git_commit"], "git_commit": commit}
+              "rating_files": hashes, "sheets_commit": info["git_commit"], "git_commit": commit,
+              "mode": "partial" if partial else "complete"}
+    note, planned = "", len(info["my_row_ids"])
+    if partial:
+        note = PARTIAL_NOTE.format(rated=agree["n"], planned=planned, people=n_my_people)
+        result |= {"n_my_products_planned": planned, "note": note}
 
     # Saved before anything is printed: whoever has seen the result cannot change a rating any more.
     out_reports.mkdir(parents=True, exist_ok=True)
@@ -539,11 +567,15 @@ def score(artifacts: str, reports: str | None = None, cfg: dict | None = None, f
     else:
         (folder / RESULT).write_text(json.dumps(result, indent=2))
 
+    if note:
+        print(note + "\n")                               # before the first number
     print(f"=== SCORE THE RATINGS of {len(sheet):,} people ({len(ai):,} products) ===\n"
-          f"Both rating files are complete." + (f" They are the same as in {RESULT}." if again else ""))
+          + (f"{AI} is complete, {MINE} is only partly filled in." if partial
+             else "Both rating files are complete.")
+          + (f" They are the same as in {RESULT}." if again else ""))
     print_agreement(agree, trust, s["min_agreement"])
     print_results(table, settings["k"], s["points"])
-    print_summary(trust, main, table, agree, len(sheet))
+    print_summary(trust, main, table, agree, len(sheet), note)
     print(f"\nSaved {out_reports / 'relevance.csv'}\n{'Kept' if again else 'Saved'} {folder / RESULT}")
     return {"table": table, "result": result, "agreement": agree, "rated": rated}
 
@@ -553,15 +585,24 @@ def parser() -> argparse.ArgumentParser:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--make-sheets", action="store_true", help="write the sheets for the raters, once")
     g.add_argument("--score", action="store_true", help="compare the systems with the finished ratings")
+    ap.add_argument("--partial", action="store_true",
+                    help="only with --score: my_ratings.csv may have empty ratings, and the result says so")
     ap.add_argument("--interim", default="data/interim")
     ap.add_argument("--artifacts", default="artifacts")
     ap.add_argument("--reports", default=None, help="default: v2.reports_dir in configs/v2.yaml")
     return ap
 
 
-if __name__ == "__main__":
-    a = parser().parse_args()
+def main(argv: list[str] | None = None) -> None:
+    ap = parser()
+    a = ap.parse_args(argv)
+    if a.make_sheets and a.partial:
+        ap.error("--partial works only with --score")
     if a.make_sheets:
         make_sheets(a.interim, a.artifacts)
     else:
-        score(a.artifacts, a.reports)
+        score(a.artifacts, a.reports, partial=a.partial)
+
+
+if __name__ == "__main__":
+    main()

@@ -594,6 +594,180 @@ def test_the_result_is_saved_before_it_is_printed(rated, monkeypatch):
     assert (rated.d / rc.RESULT).exists()
 
 
+# ---------------------------------------------------------------------- a partial check by me
+ME = ["relevant", "relevant", "partly", "not", "not"]
+OTHER = ["relevant", "partly", "partly", "not", "relevant"]
+MY_ROWS = [0, 1, 2, 5, 6]                                          # 5 of my 20 rows, from 2 of my 4 people
+
+
+def rate_a_part(world, mine=ME, ai=OTHER, rest="not"):
+    """I rate only MY_ROWS. rest: the AI rating of the rows that I left empty."""
+    rows = world.mine()
+    for r in rows:
+        r["my_rating"] = ""
+    for n, x in zip(MY_ROWS, mine):
+        rows[n]["my_rating"] = x
+    world.write_mine(rows)
+    says = {r["row_id"]: rest for r in rows} | {rows[n]["row_id"]: x for n, x in zip(MY_ROWS, ai)}
+    edit_ai(world, lambda t: [r.update(rating=says.get(r["row_id"], r["rating"])) for r in t] and t)
+
+
+@pytest.fixture
+def part(rated):
+    rate_a_part(rated)
+    return rated
+
+
+def test_partial_agreement_by_hand(part, capsys):
+    out = part.score(partial=True)
+    text = capsys.readouterr().out
+    t = pd.read_csv(part.reports / "relevance.csv")
+    mine = t[t["part"].isin(["agreement", "agreement_table"])]
+    assert set(mine["n_products"]) == {5} and set(mine["n_people"]) == {2} and len(mine) == 13
+    value = mine.set_index("metric")["value"]
+    # as in test_agreement_by_hand: observed distance 0.6, by chance 0.92
+    assert value["kappa"] == pytest.approx(1 - 0.6 / 0.92) and value["same_rating"] == pytest.approx(0.6)
+    assert (value["my_points"], value["ai_points"]) == pytest.approx((0.5, 0.6))
+    assert [[value[f"me_{a}_ai_{b}"] for b in rc.LABELS] for a in rc.LABELS] == [[1, 1, 0], [0, 1, 0], [1, 0, 1]]
+
+    note = ("Partial check: one person, who is not an expert and is not sure that every rating is right, rated 5 of "
+            "the 20 planned products, from 2 people. The other rows are empty and were not used. This was decided on "
+            "2026-12-26, before any result was seen. With so few products, kappa itself is uncertain. The AI that "
+            "rated also helped to plan version 2, so it is not an independent judge.")
+    done = json.loads((part.d / rc.RESULT).read_text())
+    assert done == out["result"] and done["mode"] == "partial" and done["note"] == note
+    assert (done["n_my_products"], done["n_my_products_planned"], done["n_people"]) == (5, 20, 8)
+    assert text.startswith(note) and note in text.split("=== Summary in plain words ===")[1]
+    assert text.count(note) == 2 and "Both rating files are complete" not in text
+    assert "The 5 products that we both rated" in text and "I rated only 5 products" in text
+
+
+def test_a_partial_check_changes_only_the_agreement(part, tmp_path):
+    ai = (part.d / rc.AI).read_bytes()
+    some = part.score(partial=True)["table"]
+    full = World(tmp_path / "full")
+    full.make()
+    full.rate()
+    (full.d / rc.AI).write_bytes(ai)
+    out = full.score()
+    parts = ["score", "difference", "share", "shown_by", "brand_new"]
+    a, b = (t[t["part"].isin(parts)].reset_index(drop=True) for t in (some, out["table"]))
+    pd.testing.assert_frame_equal(a, b, check_exact=True)
+    assert set(a["part"]) == set(parts) and len(some) == len(a) + 13
+    assert out["result"]["mode"] == "complete" and not {"note", "n_my_products_planned"} & set(out["result"])
+
+
+def test_empty_columns_that_excel_added(part):
+    want = part.score(partial=True)["result"]
+    (part.d / rc.RESULT).unlink()
+    for delimiter in ",;":
+        f = io.StringIO(newline="")
+        w = csv.writer(f, delimiter=delimiter)
+        w.writerow([*rc.MY_COLUMNS[:-1], *[""] * 12, "my_rating"])
+        w.writerows([*(r[c] for c in rc.MY_COLUMNS[:-1]), *[""] * 12, r["my_rating"]] for r in part.mine())
+        old = (part.d / rc.MINE).read_bytes()
+        (part.d / rc.MINE).write_bytes(f.getvalue().encode("utf-8-sig"))
+        got = part.score(partial=True)["result"]
+        assert {**got, "rating_files": 0} == {**want, "rating_files": 0}
+        (part.d / rc.RESULT).unlink()
+        (part.d / rc.MINE).write_bytes(old)
+
+
+def test_partial_stops_if_no_row_or_every_row_is_rated(rated, capsys):
+    score_stops(rated, capsys, "every product in my_ratings.csv is rated", "Use --score without --partial",
+                partial=True)
+    rated.write_mine([{**r, "my_rating": " "} for r in rated.mine()])
+    score_stops(rated, capsys, "no product in my_ratings.csv is rated", partial=True)
+
+
+def test_partial_still_finds_every_other_problem(part, capsys):
+    good, ids = part.mine(), [r["row_id"] for r in part.mine()]
+
+    def stops(change, *messages):
+        rows = [dict(r) for r in good]
+        part.write_mine(change(rows) or rows)
+        text = score_stops(part, capsys, *messages, partial=True)
+        assert "the rating is missing" not in text
+    stops(lambda t: t[0].update(my_rating="x"), f"my_ratings.csv, {ids[0]}: unknown rating \"x\"")
+    stops(lambda t: [*t, t[0]], f"my_ratings.csv, {ids[0]}: rated more than once")
+    stops(lambda t: [*t, {**t[3], "my_rating": "n"}], f"my_ratings.csv, {ids[3]}: rated more than once")
+    stops(lambda t: t[:3] + t[4:], f"my_ratings.csv, {ids[3]}: this row is missing")       # an empty row
+    stops(lambda t: t[3].update(row_id="p999_01"), "my_ratings.csv, p999_01: this row_id is not in the sheet")
+    stops(lambda t: t[3].update(product="Other"), f"my_ratings.csv, {ids[3]}: the text in product changed")
+
+    part.write_mine(good)
+    ai = (part.d / rc.AI).read_bytes()
+    first = edit_ai(part, lambda t: t[0].update(rating=""))[0]["row_id"]
+    score_stops(part, capsys, "my_ratings.csv: 0, ai_ratings.csv: 1",
+                f"ai_ratings.csv, {first}: the rating is missing", partial=True)
+    (part.d / rc.AI).write_bytes(ai)
+    edit_ai(part, lambda t: t[1:])
+    score_stops(part, capsys, f"ai_ratings.csv, {first}: this row is missing", partial=True)
+
+
+def test_one_empty_rating_still_stops_without_partial(rated, capsys):
+    rows = rated.mine()
+    rows[4]["my_rating"] = ""
+    rated.write_mine(rows)
+    score_stops(rated, capsys, "my_ratings.csv: 1, ai_ratings.csv: 0",
+                f"my_ratings.csv, {rows[4]['row_id']}: the rating is missing")
+
+
+@pytest.mark.parametrize("mine, ai, trust, words", [
+    (ME, ME, rc.USABLE, "Kappa is 1.000"), (ME, OTHER, rc.NOT_RELIABLE, "Kappa is 0.348"),
+    (["not"] * 5, ["not"] * 5, rc.NOT_RELIABLE, "Kappa cannot be calculated")])
+def test_conclusion_of_a_partial_check(rated, capsys, mine, ai, trust, words):
+    rate_a_part(rated, mine, ai, rest="partly")
+    out = rated.score(partial=True)
+    text = capsys.readouterr().out
+    assert out["result"]["ai_ratings"] == trust and f"{words}: {trust}." in text
+    assert (out["result"]["kappa"] is None) == ("cannot" in words)
+    assert ("Do not rely on it" in text) == (trust == rc.NOT_RELIABLE)
+
+
+def test_no_row_can_be_filled_in_after_a_partial_result(part, capsys):
+    first = part.score(partial=True)
+    before = files(part.root)
+    capsys.readouterr()
+    again = part.score(partial=True, commit="later")
+    text = capsys.readouterr().out
+    assert again["result"] == first["result"] and files(part.root) == before
+    assert text.startswith("Partial check") and "the same as in relevance.json" in text
+    rows, old = part.mine(), (part.d / rc.MINE).read_bytes()
+    rows[3]["my_rating"] = "partly"
+    everything = [{**r, "my_rating": r["my_rating"] or "n"} for r in rows]
+    for changed in (rows, everything):
+        part.write_mine(changed)
+        for partial in (True, False):
+            score_stops(part, capsys, "my_ratings.csv changed after the result was saved", partial=partial)
+    (part.d / rc.MINE).write_bytes(old)
+    score_stops(part, capsys, "the rating is missing")             # the same files, but without --partial
+    part.score(partial=True)
+    assert files(part.root) == before
+
+
+def test_a_partial_result_is_saved_before_it_is_printed(part, monkeypatch, capsys):
+    def crash(*a, **kw):
+        assert capsys.readouterr().out == ""
+        raise OSError("crash")
+    monkeypatch.setattr("builtins.print", crash)
+    with pytest.raises(OSError, match="crash"):
+        part.score(partial=True)
+    assert json.loads((part.d / rc.RESULT).read_text())["mode"] == "partial"
+
+
+def test_partial_works_only_with_score(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(rc, "make_sheets", lambda *a, **kw: calls.append("make"))
+    monkeypatch.setattr(rc, "score", lambda *a, **kw: calls.append(kw["partial"]))
+    with pytest.raises(SystemExit) as e:
+        rc.main(["--make-sheets", "--partial"])
+    assert e.value.code == 2 and "--partial works only with --score" in capsys.readouterr().err and not calls
+    for args in (["--score", "--partial"], ["--score"], ["--make-sheets"]):
+        rc.main(args)
+    assert calls == [True, False, "make"]
+
+
 # ---------------------------------------------------------------------- settings
 def test_the_real_settings():
     cfg = load_v2_config(rc.tw.load_final())
@@ -615,8 +789,9 @@ def test_wrong_settings(wrong):
 
 def test_no_test_window_option_and_exactly_one_mode():
     opts = {o for a in rc.parser()._actions for o in a.option_strings}
-    assert opts == {"-h", "--help", "--make-sheets", "--score", "--interim", "--artifacts", "--reports"}
+    assert opts == {"-h", "--help", "--make-sheets", "--score", "--partial", "--interim", "--artifacts",
+                    "--reports"}
     assert rc.CUT == "T1"
-    for args in ([], ["--make-sheets", "--score"]):
+    for args in ([], ["--partial"], ["--make-sheets", "--score"]):
         with pytest.raises(SystemExit):
             rc.parser().parse_args(args)
