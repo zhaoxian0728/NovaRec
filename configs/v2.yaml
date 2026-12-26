@@ -41,3 +41,9 @@ v2:
     mmr_lambda: 0.85          # picked in step 5a
     score_tol: 0.0001         # the rehearsal may differ this much from step 5a
     relevance_people: 200     # people of the check group for the later relevance check
+  step5d:
+    max_likes_shown: 10       # a person's newest likes before T1
+    my_people: 30             # of the 200 people, for my own ratings
+    my_products_each: 5       # so I rate 150 products
+    points: {relevant: 1.0, partly: 0.5, not: 0.0}
+    min_agreement: 0.4        # weighted kappa between the AI and me
