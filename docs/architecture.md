@@ -91,7 +91,7 @@ Text search with MiniLM vectors: 25 ┘
 | Relevance check | - | `scripts/evaluation/relevance_check.py` |
 | Tried and dropped | `data/weaker_likes.py`, `models/weighted_two_tower.py` | `scripts/retrieval/check_weaker_likes.py`, `scripts/ranking/compare_list_lengths.py`, `scripts/ranking/compare_pair_methods.py` |
 
-The settings are in `configs/v2.yaml`, on top of `default.yaml` and `final.yaml` (`v2_config.py`). [v2_on_cloud_gpu.ipynb](../notebooks/v2_on_cloud_gpu.ipynb) runs the steps in order. Large files go to `artifacts/v2/` (not in git) and tables to `reports/v2/`. No version 1 file is changed.
+The settings are in `configs/v2.yaml`, on top of `default.yaml` and `final.yaml` (`v2_config.py`). [v2_on_cloud_gpu.ipynb](../notebooks/v2_on_cloud_gpu.ipynb) runs the steps in order. Large files go to `artifacts/v2/` (not in git) and tables to `reports/v2/`. No version 1 result file is changed.
 
 ## Design choices
 | Choice | Why |
