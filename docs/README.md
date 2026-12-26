@@ -24,6 +24,8 @@ Start with the [project README](../README.md): what NovaRec does, the results an
 | **Content-based** | Recommend using item descriptions/categories. |
 | **Hybrid** | Combines CF-style ID signals and content. |
 | **Embedding** | A learned list of numbers (vector) representing a user or item. |
+| **Sentence embedding (sentence vector)** | Numbers from a language model that describe the meaning of a text. Version 2 uses MiniLM. |
+| **Co-occurrence** | Two products are linked if the same people liked both. |
 | **Matrix factorization (MF)** | Learn a vector per user and per item; score = dot product. |
 | **BPR** | Training loss: liked item should score higher than a random unseen one. |
 | **Two-Tower** | Two neural nets (user tower, item tower) mapping to the same space; score = dot product. |
@@ -49,6 +51,8 @@ Start with the [project README](../README.md): what NovaRec does, the results an
 | **Coverage** | Distinct items shown across all users. |
 | **Slice** | Metrics computed only for cold / long-tail / warm (and no-positive-history) target items. |
 | **Bootstrap CI** | Resample users 1,000× to get a 95% confidence interval. **Paired** = same users for both models, CI of the difference. |
+| **Choose group / check group** | Two halves of the validation users, made for version 2. All choices used the choose group. The check group was scored once, at the end, to confirm them. |
+| **Kappa** | How much two raters agree beyond luck: 1 = always, 0 = only luck. **Weighted** = a big disagreement counts more than a small one. |
 | **Data leakage** | Using information from the future (or the answers) when training/evaluating. Makes results fake. |
 | **As-of time** | Rule: features only use events strictly before this time. |
 | **Parquet** | Compact columnar file format; fast to read. |

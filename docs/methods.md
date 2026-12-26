@@ -1,6 +1,6 @@
 # Methods
 
-The formulas follow the code, which sometimes differs from the textbook. Settings come from `configs/default.yaml`, with `configs/final.yaml` on top. Results are test results unless marked "validation". Paths are inside [`src/novarec/`](../src/novarec).
+The formulas follow the code, which sometimes differs from the textbook. Settings come from `configs/default.yaml`, with `configs/final.yaml` on top. Sections 1 to 8 describe version 1. Sections 9 to 11 are the new parts of version 2, with `configs/v2.yaml` on top. Results are test results unless marked "validation". Paths are inside [`src/novarec/`](../src/novarec).
 
 A **like** is a 4 or 5 star review. A **cold** item had no review from anyone before the cutoff date. A **warm** item had more than 5 likes.
 
@@ -202,13 +202,84 @@ $$
 - $\bar{d}^{\ast}$: the mean of $d_u$ over users drawn at random with repeats, done 1,000 times.
 - $Q$: percentile, so this is the middle 95% of those means. If it excludes 0, luck is an unlikely cause.
 
-**Why here.** Every model gets the same test, on the same users and the full catalog. **Weakness:** an unreviewed item counts as wrong, even if the user would like it. The CI also ignores training luck: I used one random seed.
+**Why here.** Every model gets the same test, on the same users and the full catalog. **Weakness:** an unreviewed item counts as wrong, even if the user would like it. The CI also ignores training luck: version 1 used one random seed.
 
 **Result.** Diversity went from 0.537 (Two-Tower) to 0.572 (ranker) to 0.626 (MMR).
 
+## 9. Sentence vectors (version 2)
+
+**Problem.** TF-IDF matches words. It sees no link between "rucksack" and "backpack".
+
+**Idea.** A small language model, MiniLM (`all-MiniLM-L6-v2`), turns each product's text into 384 numbers that describe its meaning. The model is used as it is. I did not train it further.
+
+**Formula.** `data/text_embeddings.py`, `embed_products`; `ranking/text_clues.py`, `TextClues`
+
+$$
+e_i = \frac{f(\text{text}_i)}{\lVert f(\text{text}_i) \rVert}, \qquad \text{embed-cos}(u,i) = \frac{\bar{e}_u \cdot e_i}{\lVert \bar{e}_u \rVert}, \qquad \text{embed-last-cos}(u,i) = e_{l(u)} \cdot e_i
+$$
+
+- $f$: the language model. It reads at most 256 word pieces (small parts of words) of title, features and description.
+- $e_i$: the sentence vector of item $i$, length 1. $\bar{e}_u$: the average vector of the items user $u$ liked.
+- $l(u)$: the item that user $u$ liked last.
+
+**Where it is used.** The first cosine is also the score of the new text search, which is ContentKNN with these vectors. It gives 25 of the 100 candidates: the Two-Tower's first 75, then the best 25 text results that are not already in the list (`models/merge.py`). Both cosines are clues for the ranker. MMR and the diversity measure still use the vectors of section 1.
+
+**Why here.** It can find new items by meaning. **Weakness:** the 25 places are taken from the Two-Tower, so fewer warm items are found.
+
+**Result** (validation, choose group). In ContentKNN, Recall@100 rose from 0.0147 to 0.0204, and from 0.0230 to 0.0302 on cold items. In the full ranker, the clues and the 25 candidates together raised NDCG@10 by +0.0010 [+0.0004, +0.0016] compared with the best recipe before.
+
+## 10. "People who liked this also liked" (version 2)
+
+**Problem.** The ranker's clues do not say which products are liked by the same people.
+
+**Idea.** Link two products if the same people liked both (co-occurrence). A candidate is interesting if it has strong links to what the person already liked.
+
+**Formula.** `models/cooccurrence.py`, `CoOccurrence.fit` and `features`
+
+$$
+S_{ab} = \frac{C_{ab}}{\sqrt{n_a n_b} + 10}
+$$
+
+$$
+\text{people} = \ln\Big(1 + \sum_{h \in H_u} C_{hi}\Big), \qquad \text{strength} = \sum_{h \in H_u} S_{hi}, \qquad \text{last} = S_{l(u),i}
+$$
+
+- $C_{ab}$: how many people liked both $a$ and $b$. $n_a$: how many people liked $a$.
+- $S_{ab}$: the strength of the link. The square root stops popular items from being linked to everything. The 10 makes links that rest on few people weaker.
+- $H_u$: the newest 100 likes of user $u$. $l(u)$: the newest one. $i$: the candidate.
+
+Only likes before the cutoff count. The three results are three clues for the ranker.
+
+**Why here.** It adds a direct signal from other people's likes. **Weakness:** a new item has no likes, so its three clues are always 0.
+
+**Result** (validation, choose group). With one ranker there was no clear gain. With the average of 10 rankers (section 11), the clues raised NDCG@10 by +0.0005 [+0.0001, +0.0010].
+
+## 11. Averaging rankers (version 2)
+
+**Problem.** The seed starts the random choices in training. It also picks the people who decide when training stops. One seed can be lucky.
+
+**Idea.** Train 10 rankers that differ only in their seed, and average their scores. Most of the luck cancels out.
+
+**Formula.** `ranking/average.py`, `average_candidates`
+
+$$
+\bar{s}_{ui} = \frac{1}{10} \sum_{r=1}^{10} \frac{s_{ui}^{(r)} - \mu_u^{(r)}}{\sigma_u^{(r)}}
+$$
+
+- $s_{ui}^{(r)}$: the score of ranker $r$ for user $u$ and candidate $i$.
+- $\mu_u^{(r)}, \sigma_u^{(r)}$: mean and standard deviation of ranker $r$'s scores over the candidates of user $u$. If all scores are equal, the result is 0.
+
+A ranker with more trees gives larger scores. Without this scaling it would count more.
+
+**Why here.** The gains I looked for were as small as the luck of one seed. **Weakness:** 10 rankers must be trained and run. The Two-Tower still has one seed.
+
+**Result** (validation, choose group). With the clues of section 10, the 10 single rankers gave NDCG@10 between 0.0062 and 0.0078. Averaging alone did not clearly beat version 1: +0.0001 [-0.0003, +0.0004]. But with the average, the gain of the co-occurrence clues became clear.
+
 ## Choices I did not compare
 
-- A pretrained sentence encoder instead of TF-IDF and SVD.
+- Other sentence encoders than MiniLM (version 2).
 - LightGBM instead of XGBoost.
 - Other vector sizes than 128 (content) and 64 (users and items).
-- More values for $\lambda$ (I tried 0.7, 0.85 and 1.0) and for ID dropout (I tried 0.3 and 0.5).
+- More values for ID dropout (I tried 0.3 and 0.5).
+
+Version 2 did compare two choices that version 1 had left open: sentence vectors instead of TF-IDF (section 9), and more values for $\lambda$ (0.7, 0.8, 0.85, 0.9, 0.95 and 1.0; 0.85 won again).
