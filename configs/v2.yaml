@@ -37,3 +37,7 @@ v2:
   step5a:
     lambdas: [0.7, 0.8, 0.85, 0.9, 0.95, 1.0]   # 1.0 = no MMR
     keep_ndcg: 0.98                             # keep at least this share of NDCG@10
+  step5c:
+    mmr_lambda: 0.85          # picked in step 5a
+    score_tol: 0.0001         # the rehearsal may differ this much from step 5a
+    relevance_people: 200     # people of the check group for the later relevance check

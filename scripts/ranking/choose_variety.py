@@ -150,15 +150,19 @@ def version_1_scores(art: Path, users: list, item_index: dict, recs: np.ndarray)
 
 
 # ---------------------------------------------------------------------- B. scores
-def score_mixed_lists(data: dict, cfg: dict, vectors: np.ndarray, rankers: list,
-                      parts: list) -> tuple[np.ndarray, np.ndarray]:
+def score_mixed_lists(data: dict, cfg: dict, vectors: np.ndarray, rankers: list, parts: list,
+                      clues=None, cooc=None) -> tuple[np.ndarray, np.ndarray]:
     """(products, average scores), both [n_users, width], best product first; -1 and NaN = no product.
 
-    Both come from the same rows of the same table, so a score always belongs to its product."""
+    Both come from the same rows of the same table, so a score always belongs to its product.
+    clues, cooc: the two clue models as of T1, if they are already made (step 5c)."""
     n, index = cfg["ranker"]["n_candidates"], data["common"]["item_index"]
     width = max(n, cfg["eval"]["k_retrieval"])
-    clues = TextClues(vectors, data["inter"], data["items"], window=CUT, **data["common"])
-    cooc, recs, scores = cc.fit_cooccurrence(data, CUT, cfg), [], []
+    if clues is None:
+        clues = TextClues(vectors, data["inter"], data["items"], window=CUT, **data["common"])
+    if cooc is None:
+        cooc = cc.fit_cooccurrence(data, CUT, cfg)
+    recs, scores = [], []
     for j, (source, users) in enumerate(parts):
         table = cc.t1_table(data, cooc, source, n, j == 0, lambda t: tv.add_text_clues(t, clues))
         ranked = average_candidates(rankers, table, feature_cols=tv.TEXT_COLS)
